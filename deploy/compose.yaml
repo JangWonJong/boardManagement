@@ -16,7 +16,8 @@ services:
       - certificates:/data
       - caddy-config:/config
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
   backend:
@@ -31,6 +32,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/staff"]
+      interval: 5s
+      timeout: 3s
+      start_period: 45s
+      retries: 12
     restart: unless-stopped
 
   postgres:
