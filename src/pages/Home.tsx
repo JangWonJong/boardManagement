@@ -1,32 +1,75 @@
-﻿import { Link } from 'react-router-dom'
+import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
-const summary = [
-  ['◷', '이번 달 근무시간', '0시간'],
-  ['▣', '예상 인건비', '0원'],
-  ['♧', '등록 직원', '0명'],
-  ['▦', '오늘 근무', '0명'],
+import { dateKey, hours, money, paidMinutes, shiftPay, useOperations } from '../operations'
+
+const shortcuts = [
+  { path: '/schedule', label: '근무표', description: '오늘과 이번 달 일정', Icon: CalendarDays },
+  { path: '/sales', label: '매출 관리', description: '시간대·테이블별 매출', Icon: BarChart3 },
+  { path: '/pay', label: '급여 관리', description: '예상 급여와 백업', Icon: Coins },
+  { path: '/staff', label: '직원 관리', description: '직원 목록과 등록', Icon: Users },
 ]
 
 export function Home() {
+  const { staff, shifts } = useOperations()
+  const today = dateKey(new Date())
+  const monthShifts = shifts.filter(shift => shift.date.startsWith(today.slice(0, 7)))
+  const todayShifts = shifts.filter(shift => shift.date === today).sort((a, b) => a.start.localeCompare(b.start))
+  const summary = [
+    { label: '오늘 근무', value: new Set(todayShifts.map(shift => shift.staffId)).size + '명', Icon: CalendarDays },
+    { label: '이번 달 근무시간', value: hours(monthShifts.reduce((sum, shift) => sum + paidMinutes(shift), 0)), Icon: Clock },
+    { label: '예상 인건비', value: money(monthShifts.reduce((sum, shift) => sum + shiftPay(shift), 0)), Icon: Coins },
+    { label: '등록 직원', value: staff.length + '명', Icon: Users },
+  ]
   return (
     <>
-      <h2 className="desktop-page-title">홈</h2>
-      <div className="grid">
-        {summary.map(([icon, label, value]) => (
+      <header className="home-heading">
+        <h2>매장 현황</h2>
+        <p className="muted">근무·직원 기록은 이 브라우저에 저장됩니다.</p>
+      </header>
+
+      <dl className="grid home-stats" aria-label="근무 요약">
+        {summary.map(({ Icon, label, value }) => (
           <div key={label} className="stat">
-            <div className="symbol" aria-hidden="true">{icon}</div>
-            <p>{label}</p>
-            <strong>{value}</strong>
+            <dt><Icon size={19} aria-hidden="true" />{label}</dt>
+            <dd>{value}</dd>
           </div>
         ))}
-      </div>
-      <section className="panel">
-        <div className="line">
-          <h2>오늘 근무 일정</h2>
-          <Link to="/schedule" className="secondary">근무표 보기</Link>
+      </dl>
+
+      <section className="home-shortcut-section" aria-labelledby="home-shortcuts">
+        <h3 id="home-shortcuts">바로가기</h3>
+        <div className="grid home-shortcuts">
+          {shortcuts.map(({ path, label, description, Icon }) => (
+            <Link key={path} to={path} className="home-shortcut">
+              <span className="home-shortcut-icon"><Icon size={20} aria-hidden="true" /></span>
+              <span><strong>{label}</strong><small>{description}</small></span>
+              <ChevronRight size={16} aria-hidden="true" className="home-shortcut-arrow" />
+            </Link>
+          ))}
         </div>
-        <p className="empty">오늘 등록된 근무가 없어</p>
       </section>
+
+      <div className="home-details">
+        <section className="panel">
+          <h3>오늘 근무 일정</h3>
+          {todayShifts.length === 0 && <p className="empty">표시할 근무 일정이 없습니다.</p>}
+          {todayShifts.map(shift => (
+            <div key={shift.id} className="operation-row">
+              <strong>{staff.find(person => person.id === shift.staffId)?.name}</strong>
+              <span>{shift.start}–{shift.end}</span>
+            </div>
+          ))}
+        </section>
+        <section className="panel">
+          <h3>매출 연동 상태</h3>
+          <Link to="/sales?view=pos" className="home-status-link">
+            <Plug size={18} aria-hidden="true" />
+            <span><strong>POS 미연결</strong><small>연동 상태와 테이블 매핑 보기</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
     </>
   )
 }
