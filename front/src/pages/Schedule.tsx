@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { dateKey, money, newId, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
+import { dateKey, money, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
 
 const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes: '0', repeat: false }
 
 export function Schedule() {
-  const { staff, shifts, update } = useOperations()
+  const { staff, shifts, mutate, loading } = useOperations()
   const [date, setDate] = useState(() => new Date())
   const [draft, setDraft] = useState(initial)
   const [message, setMessage] = useState('')
@@ -28,7 +28,7 @@ export function Schedule() {
     setMessage('')
   }
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault()
     const staffId = Number(draft.staffId)
     const breakMinutes = Number(draft.breakMinutes)
@@ -36,27 +36,18 @@ export function Schedule() {
       setMessage('휴게시간은 전체 근무시간보다 짧아야 합니다.')
       return
     }
-    const error = update(current => {
-      const person = current.staff.find(item => item.id === staffId)
-      if (!person) throw new Error('근무할 직원을 선택해 주세요.')
-      const previous = current.shifts.find(shift => shift.id === draft.id)
-      if (draft.id && !previous) throw new Error('이미 삭제된 일정입니다.')
-      const wage = previous?.staffId === staffId ? previous.wage : person.wage
-      const base = { staffId, wage, start: draft.start, end: draft.end, breakMinutes }
-      const additions = Array.from({ length: !previous && draft.repeat ? 4 : 1 }, (_, index) => ({
-        ...base,
-        id: previous?.id ?? newId(),
-        date: dateKey(new Date(year, month, date.getDate() + index * 7)),
-      }))
-      return { ...current, shifts: [...current.shifts.filter(shift => shift.id !== draft.id), ...additions] }
+    setMessage('저장 중…')
+    const error = await mutate(draft.id ? '/shifts/' + draft.id : '/shifts', draft.id ? 'PUT' : 'POST', {
+      staffId, date: selected, start: draft.start, end: draft.end, breakMinutes, repeat: draft.repeat,
     })
     setMessage(error || '근무 일정을 저장했습니다.')
     if (!error) setDraft(initial)
   }
 
-  function remove(shift: Shift) {
+  async function remove(shift: Shift) {
     if (!window.confirm('이 근무 일정을 삭제할까요?')) return
-    const error = update(current => ({ ...current, shifts: current.shifts.filter(item => item.id !== shift.id) }))
+    setMessage('저장 중…')
+    const error = await mutate('/shifts/' + shift.id, 'DELETE')
     if (!error && draft.id === shift.id) setDraft(initial)
     setMessage(error || '근무 일정을 삭제했습니다.')
   }
@@ -117,7 +108,7 @@ export function Schedule() {
                 <label>휴게시간 (분)<input required type="number" min="0" step="1" value={draft.breakMinutes} onChange={event => setDraft({ ...draft, breakMinutes: event.target.value })} /></label>
                 {!draft.id && <label className="operation-checkbox"><input type="checkbox" checked={draft.repeat} onChange={event => setDraft({ ...draft, repeat: event.target.checked })} />매주 같은 요일에 4주 등록</label>}
                 <div className="operation-actions">
-                  <button className="operation-primary">{draft.id ? '변경 저장' : '일정 등록'}</button>
+                  <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '일정 등록'}</button>
                   {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(initial)}>취소</button>}
                 </div>
                 <small className="muted">퇴근 시각이 출근 시각보다 빠르거나 같으면 다음 날로 계산합니다.</small>

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { dateKey, hours, money, paidMinutes, shiftPay, useOperations } from '../operations'
+import { api, dateKey, hours, money, paidMinutes, shiftPay, useOperations, type PayrollRow } from '../operations'
 
 function download(content: string, type: string, name: string) {
   const url = URL.createObjectURL(new Blob([content], { type }))
@@ -16,15 +16,19 @@ function download(content: string, type: string, name: string) {
 export function Payroll() {
   const { staff, shifts } = useOperations()
   const [month, setMonth] = useState(() => dateKey(new Date()).slice(0, 7))
-  const inMonth = shifts.filter(shift => shift.date.startsWith(month + '-'))
-  const totals = staff.map(person => {
-    const entries = inMonth.filter(shift => shift.staffId === person.id).sort((a, b) => a.date.localeCompare(b.date))
-    return {
-      person, entries,
-      minutes: entries.reduce((sum, shift) => sum + paidMinutes(shift), 0),
-      pay: entries.reduce((sum, shift) => sum + shiftPay(shift), 0),
-    }
-  })
+  const [result, setResult] = useState<{ month: string; rows: PayrollRow[] }>()
+  const [error, setError] = useState('')
+  const totals = result?.month === month ? result.rows : []
+  const ready = result?.month === month
+
+  useEffect(() => {
+    let cancelled = false
+    setError('')
+    api<PayrollRow[]>('/payroll?month=' + encodeURIComponent(month))
+      .then(rows => { if (!cancelled) setResult({ month, rows }) })
+      .catch(() => { if (!cancelled) setError('급여 집계를 불러올 수 없습니다.') })
+    return () => { cancelled = true }
+  }, [month])
 
   function exportCsv() {
     const rows = [
@@ -46,12 +50,12 @@ export function Payroll() {
         <Link to="/schedule" className="secondary">근무표 보기</Link>
       </div>
       <div className="summary">
-        <div className="muted">예상 인건비 합계 · 근무 {inMonth.length}건</div>
-        <strong>{money(totals.reduce((sum, item) => sum + item.pay, 0))}</strong>
+        <div className="muted">예상 인건비 합계 · 근무 {totals.reduce((sum, row) => sum + row.entries.length, 0)}건</div>
+        <strong>{ready ? money(totals.reduce((sum, item) => sum + item.pay, 0)) : error || '집계 불러오는 중…'}</strong>
       </div>
       <section className="panel">
         <h3>직원별 예상 급여</h3>
-        {totals.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
+        {ready && totals.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
         {totals.map(({ person, entries, minutes, pay }) => (
           <details className="payroll-person" key={person.id}>
             <summary>{person.name} · {entries.length}회 · {hours(minutes)} · <strong>{money(pay)}</strong></summary>
@@ -69,7 +73,7 @@ export function Payroll() {
       <section className="panel">
         <h3>내보내기 · 백업</h3>
         <div className="operation-actions operation-export">
-          <button type="button" className="secondary" onClick={exportCsv}>선택 월 CSV</button>
+          <button type="button" className="secondary" disabled={!ready} onClick={exportCsv}>선택 월 CSV</button>
           <button type="button" className="secondary" onClick={() => download(
             JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), staff, shifts }, null, 2),
             'application/json', '카페관리_백업_' + dateKey(new Date()) + '.json',

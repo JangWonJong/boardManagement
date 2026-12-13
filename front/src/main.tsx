@@ -33,7 +33,13 @@ function ManagerLayout() {
         <span className="pill">프로토타입</span>
       </header>
       <div className="workspace">
-        <main className="workspace-content" id="main-content"><Outlet context={operations} /></main>
+        <main className="workspace-content" id="main-content">{operations.connectionError && (
+          <div className="panel line" role="alert">
+            <p>{operations.connectionError}</p>
+            <button type="button" className="secondary" onClick={() => void operations.refresh()}>다시 연결</button>
+          </div>
+        )}
+        <Outlet context={operations} /></main>
       </div>
       <nav className="tabs" aria-label="주 메뉴">
         {tabs.map(({ path, label, title, Icon }) => (

@@ -1,0 +1,18 @@
+{$BOARDGAME_SITE} {
+    basic_auth {
+        {$BOARDGAME_WEB_USER} {$BOARDGAME_WEB_PASSWORD_HASH}
+    }
+
+    handle /api/v1/* {
+        header Cache-Control "no-store"
+        reverse_proxy backend:8080 {
+            header_up -Authorization
+        }
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

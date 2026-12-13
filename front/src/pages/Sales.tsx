@@ -1,9 +1,11 @@
+import { MonthlySalesTrend } from './SalesTrend'
 import { BadgeDollarSign, CalendarDays, ChevronRight, CircleAlert, Plug, RotateCcw, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Link, useSearchParams } from 'react-router-dom'
 
 const views = [
   { id: 'overview', label: '매출 요약' },
+  { id: 'trend', label: '월별 추이' },
   { id: 'tables', label: '테이블 매출' },
   { id: 'pos', label: 'POS 연동' },
 ] as const
@@ -143,6 +145,7 @@ export function Sales() {
         </>
       )}
 
+      {view === 'trend' && <MonthlySalesTrend />}
       {view === 'tables' && tableSummary}
 
       {view === 'pos' && (

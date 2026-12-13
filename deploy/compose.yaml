@@ -1,0 +1,60 @@
+name: boardgame-production
+services:
+  web:
+    networks: [edge]
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      BOARDGAME_SITE: ${BOARDGAME_SITE:?Set the production domain}
+      BOARDGAME_WEB_USER: ${BOARDGAME_WEB_USER:?Set the operator username}
+      BOARDGAME_WEB_PASSWORD_HASH: ${BOARDGAME_WEB_PASSWORD_HASH:?Set the bcrypt password hash}
+    ports:
+      - "${BOARDGAME_HTTP_LISTEN:-80}:80"
+      - "${BOARDGAME_HTTPS_LISTEN:-443}:443"
+    volumes:
+      - certificates:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    networks: [edge, data]
+    build:
+      context: ../backend
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      BOARDGAME_DB_URL: jdbc:postgresql://postgres:5432/boardgame
+      BOARDGAME_DB_USER: boardgame
+      BOARDGAME_DB_PASSWORD: ${BOARDGAME_DB_PASSWORD:?Set the PostgreSQL password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    networks: [data]
+    image: postgres:16
+    environment:
+      POSTGRES_DB: boardgame
+      POSTGRES_USER: boardgame
+      POSTGRES_PASSWORD: ${BOARDGAME_DB_PASSWORD:?Set the PostgreSQL password}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boardgame -d boardgame"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+networks:
+  edge:
+  data:
+    internal: true
+
+volumes:
+  certificates:
+  caddy-config:
+  database:

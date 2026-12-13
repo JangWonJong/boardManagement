@@ -1,3 +1,4 @@
+import { HomeSalesTrend } from './SalesTrend'
 import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
@@ -25,7 +26,7 @@ export function Home() {
     <>
       <header className="home-heading">
         <h2>매장 현황</h2>
-        <p className="muted">근무·직원 기록은 이 브라우저에 저장됩니다.</p>
+        <p className="muted">근무·직원 기록은 로컬 서버에서 불러옵니다.</p>
       </header>
 
       <dl className="grid home-stats" aria-label="근무 요약">
@@ -49,6 +50,8 @@ export function Home() {
           ))}
         </div>
       </section>
+
+      <HomeSalesTrend />
 
       <div className="home-details">
         <section className="panel">

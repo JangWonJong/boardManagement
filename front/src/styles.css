@@ -375,3 +375,6 @@ button.day:hover { border-color: var(--manager-green); }
 button.day[aria-pressed="true"] { background: var(--manager-green); color: #fff; }
 .day-marker { position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 .payroll-person { padding: 12px 0; border-bottom: 1px solid var(--manager-border); }
+
+.home-sales-total { display: block; color: var(--manager-green); font-size: clamp(28px, 5vw, 40px); }
+.home-sales-change { color: var(--manager-green); font-size: 13px; }
