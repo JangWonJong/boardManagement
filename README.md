@@ -19,6 +19,7 @@
 | 로컬 React | [http://localhost:5173](http://localhost:5173/) | 홈, 직원 등록, 근무표, 급여, 매출 초안 |
 | 로컬 매출 | [http://localhost:5173/sales](http://localhost:5173/sales) | 샘플 매출 그래프와 POS 연동 화면 |
 | Netlify 운영 | [https://boardmanagement.netlify.app](https://boardmanagement.netlify.app/) | 현재 게시된 임시 운영용 HTML |
+| Netlify React 미리보기 | [boardmanagement.netlify.app/preview/](https://boardmanagement.netlify.app/preview/) | 최신 React 화면과 조회용 예시 데이터 |
 | GitHub | [boardManagement](https://github.com/JangWonJong/boardManagement) | 원격 main 브랜치의 소스 |
 
 로컬 주소는 npm.cmd run dev를 실행하는 동안 접속할 수 있습니다. 5173 포트를 이미 사용 중이면 터미널에 출력된 주소를 이용합니다. Netlify는 연결된 main에 푸시된 커밋을 배포하며, 현재 게시 폴더는 netlify-upload입니다.
@@ -66,7 +67,7 @@ npm.cmd run build
 
 ## Netlify 배포
 
-GitHub 저장소를 Netlify에 연결하면 루트의 netlify.toml이 임시 운영용 netlify-upload 폴더를 게시합니다. 이 폴더의 index.html은 원본 HTML 사본이며 빌드가 필요 없습니다. 배포한 화면에서 저장한 기록은 해당 사이트 주소의 브라우저 저장소에 보관됩니다. 기존 기록은 급여 탭의 JSON 백업·복원으로 옮길 수 있습니다.
+GitHub 저장소를 Netlify에 연결하면 루트의 netlify.toml이 임시 운영용 netlify-upload 폴더를 게시합니다. 루트의 index.html은 원본 HTML 사본입니다. Netlify 빌드는 React 미리보기를 같은 게시 폴더의 preview/ 경로에 생성합니다. 미리보기는 예시 데이터를 조회하며 운영 API에 연결하지 않습니다. 배포한 화면에서 저장한 기록은 해당 사이트 주소의 브라우저 저장소에 보관됩니다. 기존 기록은 급여 탭의 JSON 백업·복원으로 옮길 수 있습니다.
 
 ## 서버 저장 준비
 

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 
@@ -6,7 +7,35 @@ export type Shift = { id: number; staffId: number; date: string; start: string; 
 export type PayrollRow = { person: Employee; entries: Shift[]; minutes: number; pay: number }
 type Records = { staff: Employee[]; shifts: Shift[] }
 
+export const isDemo = import.meta.env.MODE === 'demo'
+
+function demoRecords(path: string, method: string) {
+  if (method !== 'GET') throw new Error('미리보기에서는 기록을 변경할 수 없습니다.')
+
+  const staff: Employee[] = [
+    { id: 1, name: '예시 직원 A', wage: 12000 },
+    { id: 2, name: '예시 직원 B', wage: 13000 },
+  ]
+  const today = dateKey(new Date())
+  const shifts: Shift[] = [
+    { id: 1, staffId: 1, date: today, start: '13:00', end: '18:00', breakMinutes: 30, wage: 12000 },
+    { id: 2, staffId: 2, date: today, start: '18:00', end: '23:00', breakMinutes: 30, wage: 13000 },
+  ]
+  if (path === '/staff') return staff
+  if (path === '/shifts') return shifts
+  const month = new URLSearchParams(path.split('?')[1]).get('month')
+  return staff.map(person => {
+    const entries = shifts.filter(shift => shift.staffId === person.id && shift.date.slice(0, 7) === month)
+    return {
+      person, entries,
+      minutes: entries.reduce((sum, shift) => sum + paidMinutes(shift), 0),
+      pay: entries.reduce((sum, shift) => sum + shiftPay(shift), 0),
+    }
+  })
+}
+
 export async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  if (isDemo) return demoRecords(path, method) as T
   const response = await fetch('/api/v1' + path, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,

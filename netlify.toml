@@ -1,6 +1,11 @@
 [build]
-  command = ""
+  command = "npm run build --workspace front -- --mode demo --outDir ../netlify-upload/preview --emptyOutDir"
   publish = "netlify-upload"
 
 [functions]
   directory = "netlify/functions"
+
+[[redirects]]
+  from = "/preview/*"
+  to = "/preview/index.html"
+  status = 200

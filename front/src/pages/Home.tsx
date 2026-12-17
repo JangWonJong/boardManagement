@@ -2,7 +2,7 @@ import { HomeSalesTrend } from './SalesTrend'
 import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { dateKey, hours, money, paidMinutes, shiftPay, useOperations } from '../operations'
+import { dateKey, hours, isDemo, money, paidMinutes, shiftPay, useOperations } from '../operations'
 
 const shortcuts = [
   { path: '/schedule', label: '근무표', description: '오늘과 이번 달 일정', Icon: CalendarDays },
@@ -26,7 +26,7 @@ export function Home() {
     <>
       <header className="home-heading">
         <h2>매장 현황</h2>
-        <p className="muted">근무·직원 기록은 로컬 서버에서 불러옵니다.</p>
+        <p className="muted">{isDemo ? '예시 근무와 급여를 확인할 수 있습니다.' : '근무·직원 기록은 서버에서 불러옵니다.'}</p>
       </header>
 
       <dl className="grid home-stats" aria-label="근무 요약">

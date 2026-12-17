@@ -5,3 +5,4 @@ dist/
 .env
 .env.*
 backend/target/
+netlify-upload/preview/
