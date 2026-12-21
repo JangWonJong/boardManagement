@@ -39,3 +39,4 @@ docker compose --env-file deploy/.env.production -f deploy/compose.yaml exec -T 
 ```
 
 코드를 업데이트하려면 배포 서버에서 변경 커밋을 받은 다음 up -d --build를 다시 실행합니다. GitHub 푸시는 Netlify의 기존 게시 절차를 실행하며 새 Docker 서버 업데이트는 서버에서 실행합니다.
+앱 로그인은 Caddy 인증과 별도입니다. 최초 배포 시 [계정 안내](../backend/README.md)에 따라 운영 DB에 OWNER 계정을 등록하세요. Netlify 체험 계정은 운영 DB에 생성되지 않습니다.

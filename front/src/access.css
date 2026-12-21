@@ -1,0 +1,16 @@
+.access-page { min-height:100dvh; display:grid; place-items:center; padding:20px; background:#f5f7f2 }
+.access-card,.personal { width:min(100%,420px); padding:clamp(20px,5vw,36px); background:white; border:1px solid #dfe8e1; border-radius:24px; color:#173e32; box-shadow:0 16px 55px #183b2e0a }
+.access-card h1,.personal h1 { margin:14px 0; font-size:25px }
+.access-card p,.personal p { color:#65736c; font-size:14px }
+.access-card label,.personal label { display:block; margin:18px 0; font-size:14px; font-weight:600 }
+.access-card input,.personal input { display:block; width:100%; min-width:0; padding:12px; border:1px solid #ccd9d0; border-radius:10px; margin-top:6px; font:inherit; font-size:16px }
+.access-card button,.account-bar button,.account-bar a { border:none; border-radius:10px; padding:10px; font:inherit; color:#145541; background:#eaf3ec; cursor:pointer; text-decoration:none }
+.access-card button { background:#145541; color:white; width:100%; padding:14px; font-weight:700 }
+.access-card aside { font-size:13px; line-height:1.9; margin-top:18px; color:#4d6559; word-break:keep-all }
+.access-card [role=alert] { color:#b33325 }
+.account-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:20px; font-size:13px }
+.account-bar strong { margin-right:auto }
+.personal { width:min(100%,680px); margin:24px auto }
+.personal section { background:#145541; color:white; border-radius:18px; margin:18px 0; padding:24px }
+.personal section h2 { font-size:30px; color:white }
+.personal .item { border-bottom:1px solid #e2ebe4; padding:14px 0; line-height:1.7 }

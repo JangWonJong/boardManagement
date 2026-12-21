@@ -15,8 +15,61 @@ footer{text-align:center;margin-top:24px;font-size:12px}nav{position:fixed;botto
 dialog{width:min(420px,94%);color:inherit;max-height:90dvh}dialog::backdrop{background:#0e271f70}label{display:block;font-size:14px;font-weight:650;margin:16px 0}select,input{display:block;background:#f6f8f5;padding:11px;border-radius:10px;width:100%;min-width:0;font-size:16px;margin-top:5px;font-weight:400}#notice{position:fixed;bottom:102px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:12px 18px;background:#213f34;color:white;border-radius:14px;font-size:14px}#notice:empty{display:none}
 @media(min-width:760px){.grid{grid-template-columns:1fr 1fr;gap:22px}.card{padding:26px}.actions{padding:20px 0}main{padding-top:34px}.intro{margin-bottom:28px}.brand{font-size:19px}}
 @media(max-width:370px){.card{padding:15px}.actions{padding:13px 0}.art{width:26%}.brand{font-size:14px}.next{gap:10px}h3{font-size:17px}}
+
+.tools{display:flex;align-items:center;gap:10px}
+.tools>*{font-size:13px;font-weight:600;text-decoration:none;color:#195b46;border-radius:10px;padding:9px 13px}
+.tools a{background:#e2efe5}
+.tools a:hover{background:#cce5d6}
+header{border-bottom:1px solid #dfe6dd;padding:17px 0}
+main{padding-top:24px}
+.dashboard{gap:18px}
+.dashboard>.card{min-width:0;box-shadow:0 3px 10px #19392305}
+.earned{font-size:13px;color:#d9ede4}
+.earned b{color:white;margin-left:4px}
+.hero strong{margin:2px 0 14px}
+.hero .link{font-size:15px;color:#ecfff5}
+.hero .bar{margin:14px 0 10px}
+.quick .actions{border:0;box-shadow:none;padding:14px 0 0;gap:10px}
+.quick .actions button{border:0;border-radius:15px;padding:12px 0;gap:8px;font-size:14px;background:#f1f7f2}
+.quick .actions button:nth-child(2){background:#fff7eb}
+.quick .actions button:nth-child(3){background:#f3f5fc}
+.quick .actions button:hover{box-shadow:inset 0 0 0 1px #b7cec3}
+.quick .actions button .tile{background:transparent;width:30px;height:30px}
+.quick .tile svg{width:24px;height:24px}
+.dashboard>.card:last-child .item{display:flex;align-items:center;gap:12px;padding:16px 0;position:relative}
+.dashboard>.card:last-child .item:last-child{padding-bottom:0}
+.dashboard .item .row{display:contents}
+.dashboard .item .tag{margin-left:auto;order:1}
+.dashboard .item small{margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;flex:1}
+.dashboard .item b{font-size:14px}
+@media(min-width:760px){
+ .dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard>.card{padding:24px 26px}
+ .dashboard .hero{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:26px 30px}
+ .dashboard .hero .row,.dashboard .bar{width:100%}
+ .dashboard .art{top:14px;right:10px}
+ .dashboard .hero strong{font-size:36px;margin-bottom:auto}
+ .quick{display:flex;flex-direction:column}
+ .quick .actions{flex:1;padding-top:18px;gap:12px}
+ .quick .actions button{justify-content:center;gap:10px}
+ .quick .tile{width:40px;height:40px}
+ .quick .tile svg{width:28px;height:28px}
+ .intro{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+ .dashboard>.card:last-child .item{padding:20px 0}
+ .dashboard>.card:last-child .item:last-child{padding-bottom:6px}
+ .dashboard .item b{font-size:15px}
+}
+@media(max-width:759px){
+ header{flex-wrap:wrap;gap:8px}.tools{gap:5px}.tools>*{padding:7px 8px;font-size:12px}
+ .brand{font-size:14px;gap:6px}.brand svg{width:29px;height:29px}
+ .dashboard{gap:14px}.dashboard .quick{grid-row:2}
+ .dashboard>.card{padding:18px}.dashboard .hero{padding:21px}
+ .dashboard>.card:last-child .item{gap:7px}
+ .dashboard .item .tag{padding:4px 7px}
+}
+@media(max-width:355px){.tools{margin-left:auto}.quick .actions{gap:5px}.quick .actions button{font-size:13px}}
 </style>
-<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dice-5" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><path d="M16 8h.01"></path><path d="M8 8h.01"></path><path d="M8 16h.01"></path><path d="M16 16h.01"></path><path d="M12 12h.01"></path></svg> 보드게임 카페</div><button id="mode" onclick="go(4)">사장님 체험</button></header>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dice-5" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><path d="M16 8h.01"></path><path d="M8 8h.01"></path><path d="M8 16h.01"></path><path d="M16 16h.01"></path><path d="M12 12h.01"></path></svg> 보드게임 카페</div><div class="tools"><a href="/preview/" id="manager" hidden>관리자 화면</a><button id="logout">로그아웃</button></div></header>
 <main></main><nav aria-label="직원 메뉴"></nav>
 <dialog><form><div class="row"><h2 id="title"></h2><button type="button" aria-label="닫기" onclick="modal.close()"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div id="fields"></div><p class="sub">미리보기용으로 실제 신청되거나 전송되지 않아요.</p><button class="primary full">신청하기</button></form></dialog>
 <div id="notice" role="status"></div>
@@ -30,7 +83,18 @@ const tabs=['홈','근무표','내 급여','내 정보'], icons=['<svg xmlns="ht
 const kinds=['휴가 신청','근무 교환','근무 정정','대타 요청','근무 불가일']
 let shifts=[1,2,4,5,6,8,9,11,12,13,15,16,18,19,20,23,24,26,27,30].map(d=>({d,h:d<=20?5:6}))
 let requests=[{type:'근무 불가일',d:29,status:'승인 대기'},{type:'근무 정정',d:15,status:'승인 완료',note:'17:00 ~ 22:00'}]
-let page=0, timer, last=false
+const role=sessionStorage.getItem('cafe.demo.role')
+if(!['OWNER','EMPLOYEE'].includes(role)) location.replace('/preview/')
+const owner=role==='OWNER'
+let page=owner?4:0, timer, last=false
+const saved=sessionStorage.getItem('cafe.demo.data.v1')
+if(saved) ({shifts,requests}=JSON.parse(saved))
+$('#manager').hidden=!owner
+$('#logout').onclick=()=>{
+ sessionStorage.removeItem('cafe.demo.role')
+ location.replace('/preview/')
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 const date=d=>'12/'+d+' ('+'일월화수목금토'[(d+1)%7]+')'
 const money=h=>(h*12000).toLocaleString('ko-KR')+'원'
 const hours=list=>list.reduce((sum,s)=>sum+s.h,0)
@@ -46,7 +110,7 @@ const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const pending=r=>r.status==='승인 대기'
 function hero(){
  const done=hours(shifts.filter(s=>s.d<21)), total=hours(shifts)
- return card($('#art').innerHTML+link('12월 예상 급여　›','go(2)')+'<strong>'+money(total)+'</strong><div class="bar"><div style="width:'+100*done/total+'%"></div></div>'+row('<b>지난 일정 '+done+'시간</b>','<span>월 전체 '+total+'시간</span>'),'hero')
+ return card($('#art').innerHTML+link('12월 예상 급여　›','go(2)')+'<strong>'+money(total)+'</strong><div class="earned">지난 일정 기준 <b>'+money(done)+'</b></div><div class="bar"><div style="width:'+100*done/total+'%"></div></div>'+row('<b>지난 일정 '+done+'시간</b>','<span>월 전체 '+total+'시간</span>'),'hero')
 }
 function actions(){
  return card(['<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-off" aria-hidden="true"><path d="M16 2v3"></path><path d="m2 2 20 20"></path><path d="M21 9h-5.5"></path><path d="M3 9h6"></path><path d="M3.586 3.586A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.414-.586"></path><path d="M8.656 3H19a2 2 0 0 1 2 2v10.344"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left-right" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>'].map((icon,i)=>'<button onclick="openForm('+i+')"><span class="tile">'+icon+'</span>'+kinds[i]+'</button>').join(''),'actions')
@@ -57,25 +121,27 @@ function nextShift(){
 }
 function history(manager=false,limit=Infinity){
  let list=manager?[...requests.filter(pending),...requests.filter(r=>!pending(r))]:requests
- return card(head(manager?'김민수 님의 요청':'내 요청 현황',limit===2?link('전체 보기 ›','go(3)'):badge('대기 '+requests.filter(pending).length+'건'))+list.slice(0,limit).map(r=>{
+ return card(head(manager?'suzi 님의 요청':'내 요청 현황',limit===2?link('전체 보기 ›','go(3)'):badge('대기 '+requests.filter(pending).length+'건'))+list.slice(0,limit).map(r=>{
  const i=requests.indexOf(r)
  return '<div class="item">'+row('<b>'+r.type+'</b>',badge(r.status,pending(r)?'pending':r.status==='승인 완료'?'':'off'))+'<small>'+date(r.d)+(r.note?' · '+escapeText(r.note):'')+'</small>'+(pending(r)?manager?'<div class="center"><button class="secondary full" onclick="resolve('+i+',0)">반려</button><button class="primary full" onclick="resolve('+i+',1)">승인</button></div>':limit===2?'':link('신청 취소','resolve('+i+',-1)'):'')+'</div>'
  }).join(''))
 }
 function render(){
+ if(!role)return
+ if(owner)page=4
+ else if(page===4)page=0
+ sessionStorage.setItem('cafe.demo.data.v1',JSON.stringify({shifts,requests}))
  const future=shifts.filter(s=>s.d>21), past=shifts.filter(s=>s.d<21)
  const list=a=>a.map(s=>item(date(s.d),time(s)+' · '+s.h+'시간',money(s.h))).join('')||'등록된 일정이 없어요.'
  let body
- if(page===0) body=grid(hero()+actions(),nextShift()+history(false,2))
+ if(page===0) body='<div class="grid dashboard">'+hero()+nextShift()+card(head('빠른 신청',link('다른 요청 ›','go(1)'))+actions(),'quick')+history(false,2)+'</div>'
  if(page===1) body=grid(card(head('예정된 근무',badge(future.length+'회'))+list(future))+actions()+card(head('다른 요청')+row(link('대타 요청 ›','openForm(3)'),link('근무 불가일 등록 ›','openForm(4)'))),card(head('지난 근무')+list([...past].reverse())))
  if(page===2) body=grid((last?card('<p>11월 확정 급여</p><h1>'+money(94)+'</h1>','hero'):hero())+card(head('급여 계산 기준')+item('기본 시급','예시 시급',money(1))+(last?item('확정 근무','94시간',money(94)):item('지난 일정',hours(past)+'시간',money(hours(past)))+item('남은 일정',hours(future)+'시간',money(hours(future))))+'<p class="sub">수당 및 공제 전 기본급 예시입니다. 지난 일정은 실제 출퇴근 기록과 다를 수 있어요.</p>'),card(head(last?'11월 주별 내역':'12월 일별 내역',link(last?'12월 보기 ›':'‹ 11월 보기','last=!last;render()'))+(last?[24,22,24,24].map((h,i)=>item((i+1)+'주차',h+'시간',money(h))).join(''):list(shifts))))
- if(page===3) body=grid(card(head('김민수',badge('직원'))+item('보드게임 카페','시간제 근무','시급 12,000원'))+actions(),history())
- if(page===4) body=grid(card(head('12월 근무 요약',badge('김민수'))+item('예상 기본급',hours(shifts)+'시간',money(hours(shifts)))+'<p class="sub">승인하면 직원 화면의 일정과 예상 급여가 바뀝니다. 교환·대타는 상대 직원이 수락한 상황을 가정했어요. 근무 불가일은 이후 일정 작성용입니다.</p><button class="primary full" onclick="go(0)">직원 홈 확인하기</button>'),history(true))
- $('main').innerHTML='<div class="intro"><h1>'+['민수님, 안녕하세요!','내 근무표','내 급여','내 정보','사장님 승인함'][page]+'</h1><small>2026년 12월 21일 월요일 · 예시 데이터</small></div>'+body+'<footer>체험용 화면 · 새로고침하면 처음 상태로 돌아갑니다.</footer>'
+ if(page===3) body=grid(card(head('suzi',badge('직원'))+item('보드게임 카페','시간제 근무','시급 12,000원'))+actions(),history())
+ if(page===4) body=grid(card(head('12월 근무 요약',badge('suzi'))+item('예상 기본급',hours(shifts)+'시간',money(hours(shifts)))+'<p class="sub">승인하면 직원 화면의 일정과 예상 급여가 바뀝니다. 교환·대타는 상대 직원이 수락한 상황을 가정했어요. 근무 불가일은 이후 일정 작성용입니다.</p><button class="primary full" onclick="document.getElementById(&quot;manager&quot;).click()">관리자 홈으로</button>'),history(true))
+ $('main').innerHTML='<div class="intro"><h1>'+['suzi님, 안녕하세요!','내 근무표','내 급여','내 정보','사장님 승인함'][page]+'</h1><small>2026년 12월 21일 월요일 · 예시 데이터</small></div>'+body+'<footer>체험용 화면 · 같은 탭에서 계정을 바꿔 신청과 승인을 체험하세요.</footer>'
  $('nav').innerHTML=page===4?'':tabs.map((t,i)=>'<button class="'+(page===i?'active':'')+'" onclick="go('+i+')">'+icons[i]+t+'</button>').join('')
  $('nav').style.display=page===4?'none':'flex'
- $('#mode').textContent=page===4?'직원으로 돌아가기':'사장님 체험'
- $('#mode').onclick=()=>go(page===4?0:4)
 }
 function go(i){page=i;last=false;render();window.scrollTo(0,0)}
 function toast(s){clearTimeout(timer);$('#notice').textContent=s;timer=setTimeout(()=>$('#notice').textContent='',3000)}
@@ -94,11 +160,12 @@ function openForm(k){
  if(k===2&&shifts.find(s=>s.d===d).h===h){$('#end').setCustomValidity('기존과 다른 시간을 선택해 주세요.');$('#end').reportValidity();$('#end').onchange=()=>$('#end').setCustomValidity('');return}
  let detail=k===1?'이지은 ↔ '+date(to)+' 17:00 ~ 22:00':k===3?$('#who').value:k===2?'17:00 ~ '+(17+h)+':00':''
  requests.unshift({type:kinds[k],d,to,h,note:[detail,$('#reason').value.trim()].filter(Boolean).join(' · '),status:'승인 대기'})
- modal.close();go(3);toast('신청 완료 · 사장님 체험에서 승인해 보세요.')
+ modal.close();go(3);toast('신청 완료 · 사장님 계정에서 확인할 수 있어요.')
  }
  modal.showModal()
 }
 function resolve(i,result){
+ if(owner ? result===-1 : result!==-1)return
  const r=requests[i]
  if(!pending(r))return
  if(result===1){

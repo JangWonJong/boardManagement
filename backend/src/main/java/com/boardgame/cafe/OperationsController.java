@@ -69,7 +69,7 @@ public class OperationsController {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "직원을 찾을 수 없습니다.");
             }
         } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "근무 기록이 있는 직원은 삭제할 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "연결된 계정이나 근무 기록이 있는 직원은 삭제할 수 없습니다.");
         }
     }
 
@@ -121,18 +121,31 @@ public class OperationsController {
         }
     }
 
+    @GetMapping("/me/payroll")
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public PayrollRow personalPayroll(java.security.Principal principal, @RequestParam YearMonth month) {
+        Employee person = required(db.query("""
+            SELECT e.id, e.name, e.wage FROM employees e JOIN accounts a ON a.employee_id = e.id
+            WHERE a.username = ? AND a.role = 'EMPLOYEE'
+            """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
+        var work = db.query("SELECT " + SHIFT_FIELDS + " FROM shifts WHERE staff_id = ? AND work_date >= ? AND work_date < ? ORDER BY work_date, start_time, id",
+            SHIFT, person.id(), month.atDay(1), month.plusMonths(1).atDay(1));
+        return summarize(person, work);
+    }
+
     @GetMapping("/payroll")
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public List<PayrollRow> payroll(@RequestParam YearMonth month) {
         var entries = shifts(month.atDay(1), month.plusMonths(1).atDay(1));
         Map<Long, List<Shift>> byEmployee = new HashMap<>();
         entries.forEach(shift -> byEmployee.computeIfAbsent(shift.staffId(), key -> new ArrayList<>()).add(shift));
-        return employees().stream().map(person -> {
-            List<Shift> work = byEmployee.getOrDefault(person.id(), List.of());
-            long minutes = work.stream().mapToLong(this::paidMinutes).sum();
-            long pay = work.stream().mapToLong(shift -> (paidMinutes(shift) * shift.wage() + 30L) / 60L).sum();
-            return new PayrollRow(person, work, minutes, pay);
-        }).toList();
+        return employees().stream().map(person -> summarize(person, byEmployee.getOrDefault(person.id(), List.of()))).toList();
+    }
+
+    private PayrollRow summarize(Employee person, List<Shift> work) {
+        long minutes = work.stream().mapToLong(this::paidMinutes).sum();
+        long pay = work.stream().mapToLong(shift -> (paidMinutes(shift) * shift.wage() + 30L) / 60L).sum();
+        return new PayrollRow(person, work, minutes, pay);
     }
 
     private int currentWage(long id) {

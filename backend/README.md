@@ -18,6 +18,10 @@ npm.cmd run dev
 
 프런트는 http://localhost:5173 에서 확인할 수 있습니다. Vite가 /api/v1 요청을 http://127.0.0.1:8080 으로 전달합니다. BOARDGAME_API_PORT로 서버 포트를 바꾼 경우 Vite 실행 전에 BOARDGAME_API_ORIGIN도 설정합니다. PostgreSQL은 기본 54329 포트로 로컬에만 바인딩되며 Flyway가 테이블을 생성합니다. 컨테이너를 중지하고 재시작해도 Compose 볼륨에 기록이 남습니다.
 
+Spring Security 세션을 사용합니다. 새 DB에는 계정이 자동 생성되지 않습니다. accounts에 username, BCrypt password_hash, role을 등록합니다. OWNER는 employee_id를 비우고 EMPLOYEE는 해당 employees.id를 연결합니다. local_only가 true인 테스트 계정은 기본 루프백 주소와 기본 로컬 DB URL에서만 로그인됩니다. 배포 서버에는 별도의 강력한 비밀번호로 계정을 준비하세요.
+
+GET /api/v1/session 응답의 csrf를 X-CSRF-TOKEN 헤더에 넣어 POST /api/v1/login에 username, password를 폼으로 전송합니다. 로그인 후 세션을 다시 조회해 새 토큰을 변경 요청과 POST /api/v1/logout에 사용합니다. 직원에게는 GET /api/v1/me/payroll?month=2026-12로 본인 근무와 급여만 제공합니다. 아래 API는 사장님 전용입니다.
+
 | 기능 | 경로 |
 | --- | --- |
 | 직원 목록·등록 | GET·POST /api/v1/staff |

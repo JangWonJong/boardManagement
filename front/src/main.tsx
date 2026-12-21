@@ -8,6 +8,7 @@ import { Staff } from './pages/Staff'
 import { Sales } from './pages/Sales'
 import { isDemo, useOperationsStore } from './operations'
 import './styles.css'
+import { AccountBar, Access } from './Access'
 
 const primaryTabs = [
   { path: '/', label: '홈', title: '홈', Icon: House, Page: Home },
@@ -39,7 +40,8 @@ function ManagerLayout() {
             <button type="button" className="secondary" onClick={() => void operations.refresh()}>다시 연결</button>
           </div>
         )}
-        {isDemo && <p className="muted">공유용 미리보기 · 예시 데이터 · 조회만 가능</p>}<Outlet context={operations} /></main>
+        <AccountBar />
+        {isDemo && <p className="muted">공유용 미리보기 · 예시 데이터 · 관리자 기록은 조회만 가능</p>}<Outlet context={operations} /></main>
       </div>
       <nav className="tabs" aria-label="주 메뉴">
         {tabs.map(({ path, label, title, Icon }) => (
@@ -54,11 +56,11 @@ function ManagerLayout() {
 
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter basename={import.meta.env.BASE_URL}>
-    <Routes>
+    <Access><Routes>
       <Route element={<ManagerLayout />}>
         {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
         <Route path="*" element={<Navigate replace to="/" />} />
       </Route>
-    </Routes>
+    </Routes></Access>
   </BrowserRouter>,
 )

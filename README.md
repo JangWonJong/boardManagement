@@ -19,12 +19,14 @@
 | 로컬 React | [http://localhost:5173](http://localhost:5173/) | 홈, 직원 등록, 근무표, 급여, 매출 초안 |
 | 로컬 매출 | [http://localhost:5173/sales](http://localhost:5173/sales) | 샘플 매출 그래프와 POS 연동 화면 |
 | Netlify 운영 | [https://boardmanagement.netlify.app](https://boardmanagement.netlify.app/) | 현재 게시된 임시 운영용 HTML |
-| Netlify React 미리보기 | [boardmanagement.netlify.app/preview/](https://boardmanagement.netlify.app/preview/) | 최신 React 화면과 조회용 예시 데이터 |
+| Netlify 역할별 미리보기 | [로그인](https://boardmanagement.netlify.app/preview/) | 사장님 kayooni 또는 직원 suzi, 공통 체험 번호 0000 |
 | GitHub | [boardManagement](https://github.com/JangWonJong/boardManagement) | 원격 main 브랜치의 소스 |
 
 로컬 주소는 npm.cmd run dev를 실행하는 동안 접속할 수 있습니다. 5173 포트를 이미 사용 중이면 터미널에 출력된 주소를 이용합니다. Netlify는 연결된 main에 푸시된 커밋을 배포하며, 현재 게시 폴더는 netlify-upload입니다.
 
 ## 로컬 직원·근무·급여 흐름
+
+공개 미리보기는 화면 선택용이며 서버 인증이나 실제 DB를 사용하지 않습니다. 같은 탭에서 직원으로 신청한 뒤 로그아웃하고 사장님으로 로그인해 직원 요청 승인함을 열 수 있습니다. 2026년 12월 예시 일정과 요청은 탭의 세션 저장소에만 남습니다. 실데이터는 입력하지 마세요.
 
 직원 관리에서 이름과 시급을 등록한 뒤 근무표에서 날짜와 직원을 선택합니다. 출퇴근 시각과 휴게시간을 입력해 저장하면 홈과 급여 화면에 반영됩니다. 급여 화면에서 월을 선택하고 직원 이름을 펼치면 근무별 시간과 적용 시급을 확인할 수 있습니다. 시급 변경은 새로 등록할 근무부터 적용되며, 같은 직원의 기존 일정을 수정할 때는 그 일정에 저장된 시급을 유지합니다.
 

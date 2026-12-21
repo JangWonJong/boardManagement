@@ -8,17 +8,25 @@ export type PayrollRow = { person: Employee; entries: Shift[]; minutes: number; 
 type Records = { staff: Employee[]; shifts: Shift[] }
 
 export const isDemo = import.meta.env.MODE === 'demo'
+let csrf = ''
+export function setCsrf(token: string) { csrf = token }
 
 function demoRecords(path: string, method: string) {
   if (method !== 'GET') throw new Error('미리보기에서는 기록을 변경할 수 없습니다.')
 
   const staff: Employee[] = [
-    { id: 1, name: '예시 직원 A', wage: 12000 },
+    { id: 1, name: 'suzi', wage: 12000 },
     { id: 2, name: '예시 직원 B', wage: 13000 },
   ]
   const today = dateKey(new Date())
+  const saved = sessionStorage.getItem('cafe.demo.data.v1')
+  const days: { d: number; h: number }[] = saved ? JSON.parse(saved).shifts :
+    [1,2,4,5,6,8,9,11,12,13,15,16,18,19,20,23,24,26,27,30].map(d => ({ d, h: d <= 20 ? 5 : 6 }))
   const shifts: Shift[] = [
-    { id: 1, staffId: 1, date: today, start: '13:00', end: '18:00', breakMinutes: 30, wage: 12000 },
+    ...days.map(({ d, h }) => ({
+      id: 100 + d, staffId: 1, date: '2026-12-' + String(d).padStart(2, '0'),
+      start: '17:00', end: String((17 + h) % 24).padStart(2, '0') + ':00', breakMinutes: 0, wage: 12000,
+    })),
     { id: 2, staffId: 2, date: today, start: '18:00', end: '23:00', breakMinutes: 30, wage: 13000 },
   ]
   if (path === '/staff') return staff
@@ -38,11 +46,12 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
   if (isDemo) return demoRecords(path, method) as T
   const response = await fetch('/api/v1' + path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': csrf },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   })
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403) window.location.reload()
     const detail = await response.json().catch(() => null)
     throw new Error(detail?.detail ?? '서버 연결이나 입력값을 확인해 주세요.')
   }
