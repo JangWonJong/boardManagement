@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>보드게임 카페 · 직원 미리보기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8f4;color:#1c3029;font:15px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.035em;word-break:keep-all}
+button,input,select{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}button:active{transform:scale(.98)}button:hover{color:#28805e}svg{vertical-align:middle;flex-shrink:0}
+header,main,nav{width:min(100% - 36px,960px);margin:auto}header,.row,.brand,nav,nav button,.actions button,.center{display:flex;align-items:center;gap:9px}header,.row{justify-content:space-between}header{padding:22px 0}header button{font-size:12px;background:white;border:1px solid #dbe4dd;border-radius:24px;padding:7px 12px}.brand{font-weight:800;font-size:16px}.brand svg{background:#145541;color:white;border-radius:10px;padding:6px;width:34px;height:34px}
+main{padding:10px 0 calc(110px + env(safe-area-inset-bottom))}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.055em}h2{font-size:17px}h3{font-size:20px}small,.sub,footer{font-size:13px;color:#65756d;font-weight:400}.intro{margin-bottom:20px}.intro small{display:block;margin-top:3px}.grid,.col{display:grid;gap:16px;align-content:start;min-width:0}.card,dialog{background:white;border:1px solid #e3e8e1;border-radius:21px;padding:21px;box-shadow:0 4px 16px #27392f04}
+.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#103e33,#18634e);color:white;border:none;padding:24px}.hero button{color:#dbf5e8}.hero strong{display:block;font-size:clamp(29px,4vw,38px);letter-spacing:-.05em;margin:4px 0 22px}.art{position:absolute;width:32%;max-width:155px;right:2%;top:5px;pointer-events:none}.bar{height:7px;background:#ffffff32;border-radius:9px;overflow:hidden;margin:12px 0 9px}.bar div{height:100%;background:#c7f192;border-radius:9px}.hero .row{color:#d8ece1;font-size:13px}.hero b{color:#ceef9e}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 2px}.actions button,nav button{flex-direction:column;font-weight:600;font-size:13px;gap:6px}.actions button+button{border-left:1px solid #edf0eb}.tile{display:grid;place-items:center;width:42px;height:42px;background:#e6f5ec;color:#14634c;border-radius:14px}.actions button:nth-child(2) .tile{background:#fff1d9;color:#9b631b}.actions button:nth-child(3) .tile{background:#ebeffd;color:#4a5da1}
+.link{font-size:13px;color:#19664c;font-weight:650;padding:5px 0}.tag{display:inline-block;background:#e5f4ea;color:#146044;font-size:12px;font-weight:650;padding:4px 10px;border-radius:18px;white-space:nowrap}.pending{background:#fff3d9;color:#875903}.off{background:#f0f1ee;color:#666}.item{padding:15px 0;border-bottom:1px solid #edf0eb;overflow-wrap:anywhere}.item:last-child{border:none;padding-bottom:0}.item small{display:block;margin-top:3px}.date{display:grid;place-items:center;border-radius:15px;padding:9px 14px;background:#eff5ed;color:#245941;font-size:13px}.date b{font-size:25px;line-height:1.2}.next{margin:17px 0;gap:16px}.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px}.week span{font-size:12px;color:#68766e;padding:7px 0;border-radius:12px}.week b{display:block;font-size:15px}.week .work{background:#edf5ec;color:#195d47}.week .first,.primary{background:#165741;color:white}.primary,.secondary{padding:11px 14px;border-radius:12px;font-weight:650;font-size:14px}.primary:hover{color:white;background:#217054}.secondary{background:#eef2ed}.full{width:100%;margin-top:14px}
+footer{text-align:center;margin-top:24px;font-size:12px}nav{position:fixed;bottom:0;left:0;right:0;background:#fffffff7;border-top:1px solid #e5eae4;width:100%;justify-content:center;padding:11px 0 calc(11px + env(safe-area-inset-bottom));gap:0}nav button{width:min(25%,160px);color:#738078;font-size:12px;gap:3px}nav .active{color:#0b6145;font-weight:800}nav .active svg{stroke-width:2.5}
+dialog{width:min(420px,94%);color:inherit;max-height:90dvh}dialog::backdrop{background:#0e271f70}label{display:block;font-size:14px;font-weight:650;margin:16px 0}select,input{display:block;background:#f6f8f5;padding:11px;border-radius:10px;width:100%;min-width:0;font-size:16px;margin-top:5px;font-weight:400}#notice{position:fixed;bottom:102px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:12px 18px;background:#213f34;color:white;border-radius:14px;font-size:14px}#notice:empty{display:none}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr;gap:22px}.card{padding:26px}.actions{padding:20px 0}main{padding-top:34px}.intro{margin-bottom:28px}.brand{font-size:19px}}
+@media(max-width:370px){.card{padding:15px}.actions{padding:13px 0}.art{width:26%}.brand{font-size:14px}.next{gap:10px}h3{font-size:17px}}
+</style>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dice-5" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><path d="M16 8h.01"></path><path d="M8 8h.01"></path><path d="M8 16h.01"></path><path d="M16 16h.01"></path><path d="M12 12h.01"></path></svg> 보드게임 카페</div><button id="mode" onclick="go(4)">사장님 체험</button></header>
+<main></main><nav aria-label="직원 메뉴"></nav>
+<dialog><form><div class="row"><h2 id="title"></h2><button type="button" aria-label="닫기" onclick="modal.close()"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div id="fields"></div><p class="sub">미리보기용으로 실제 신청되거나 전송되지 않아요.</p><button class="primary full">신청하기</button></form></dialog>
+<div id="notice" role="status"></div>
+<template id="art"><svg class="art" viewBox="0 0 150 116" aria-hidden="true">
+<g transform="rotate(-12 78 58)"><path fill="#f4ffde" d="M40 35 76 17Q81 15 86 18L119 35 80 58Z"/><path fill="#bce6a6" d="M40 35 80 56V100L44 80Q40 78 40 72Z"/><path fill="#83c88e" d="M80 56 119 35V73Q119 78 114 81L80 100Z"/>
+<g fill="#246749"><ellipse cx="80" cy="36" rx="7" ry="4"/><g transform="skewY(28)"><circle cx="51" cy="23" r="4"/><circle cx="68" cy="41" r="4"/></g><g transform="skewY(-28)"><circle cx="90" cy="111" r="4"/><circle cx="109" cy="111" r="4"/><circle cx="90" cy="129" r="4"/><circle cx="109" cy="129" r="4"/></g></g></g>
+<g fill="#ffdc8e"><path d="M23 19q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11M134 63q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9"/><circle cx="131" cy="15" r="3"/><circle cx="32" cy="95" r="3"/></g></svg></template>
+<script>
+const $=s=>document.querySelector(s), modal=$('dialog')
+const tabs=['홈','근무표','내 급여','내 정보'], icons=['<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house lucide-home" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-days" aria-hidden="true"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M8 13h.01"></path><path d="M12 13h.01"></path><path d="M16 13h.01"></path><path d="M8 17h.01"></path><path d="M12 17h.01"></path><path d="M16 17h.01"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wallet" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round lucide-user-2" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>']
+const kinds=['휴가 신청','근무 교환','근무 정정','대타 요청','근무 불가일']
+let shifts=[1,2,4,5,6,8,9,11,12,13,15,16,18,19,20,23,24,26,27,30].map(d=>({d,h:d<=20?5:6}))
+let requests=[{type:'근무 불가일',d:29,status:'승인 대기'},{type:'근무 정정',d:15,status:'승인 완료',note:'17:00 ~ 22:00'}]
+let page=0, timer, last=false
+const date=d=>'12/'+d+' ('+'일월화수목금토'[(d+1)%7]+')'
+const money=h=>(h*12000).toLocaleString('ko-KR')+'원'
+const hours=list=>list.reduce((sum,s)=>sum+s.h,0)
+const time=s=>'17:00 ~ '+(17+s.h)+':00'
+const badge=(s,c='')=>'<span class="tag '+c+'">'+s+'</span>'
+const card=(s,c='')=>'<section class="card '+c+'">'+s+'</section>'
+const row=(a,b)=>'<div class="row">'+a+b+'</div>'
+const head=(a,b='')=>row('<h2>'+a+'</h2>',b)
+const link=(s,f)=>'<button class="link" onclick="'+f+'">'+s+'</button>'
+const item=(a,b,c)=>'<div class="item">'+row('<div><b>'+a+'</b><small>'+b+'</small></div>',c)+'</div>'
+const grid=(a,b)=>'<div class="grid"><div class="col">'+a+'</div><div class="col">'+b+'</div></div>'
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const pending=r=>r.status==='승인 대기'
+function hero(){
+ const done=hours(shifts.filter(s=>s.d<21)), total=hours(shifts)
+ return card($('#art').innerHTML+link('12월 예상 급여　›','go(2)')+'<strong>'+money(total)+'</strong><div class="bar"><div style="width:'+100*done/total+'%"></div></div>'+row('<b>지난 일정 '+done+'시간</b>','<span>월 전체 '+total+'시간</span>'),'hero')
+}
+function actions(){
+ return card(['<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-off" aria-hidden="true"><path d="M16 2v3"></path><path d="m2 2 20 20"></path><path d="M21 9h-5.5"></path><path d="M3 9h6"></path><path d="M3.586 3.586A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.414-.586"></path><path d="M8.656 3H19a2 2 0 0 1 2 2v10.344"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left-right" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg>','<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>'].map((icon,i)=>'<button onclick="openForm('+i+')"><span class="tile">'+icon+'</span>'+kinds[i]+'</button>').join(''),'actions')
+}
+function nextShift(){
+ let s=shifts.find(s=>s.d>21)
+ return card(head('다음 근무',link('근무표 보기 ›','go(1)'))+(s?'<div class="center next"><div class="date">12월<b>'+s.d+'</b></div><div><h3>'+time(s)+'</h3><small>'+date(s.d)+' · '+s.h+'시간 · '+(s.d===25?'박준호':'이지은')+' 님과 근무</small></div></div>':'<p>예정된 근무가 없어요.</p>')+'<div class="week">'+[21,22,23,24,25,26,27].map((d,i)=>'<span class="'+(d===s?.d?'first':shifts.some(t=>t.d===d)?'work':'')+'">'+'월화수목금토일'[i]+'<b>'+d+'</b></span>').join('')+'</div>')
+}
+function history(manager=false,limit=Infinity){
+ let list=manager?[...requests.filter(pending),...requests.filter(r=>!pending(r))]:requests
+ return card(head(manager?'김민수 님의 요청':'내 요청 현황',limit===2?link('전체 보기 ›','go(3)'):badge('대기 '+requests.filter(pending).length+'건'))+list.slice(0,limit).map(r=>{
+ const i=requests.indexOf(r)
+ return '<div class="item">'+row('<b>'+r.type+'</b>',badge(r.status,pending(r)?'pending':r.status==='승인 완료'?'':'off'))+'<small>'+date(r.d)+(r.note?' · '+escapeText(r.note):'')+'</small>'+(pending(r)?manager?'<div class="center"><button class="secondary full" onclick="resolve('+i+',0)">반려</button><button class="primary full" onclick="resolve('+i+',1)">승인</button></div>':limit===2?'':link('신청 취소','resolve('+i+',-1)'):'')+'</div>'
+ }).join(''))
+}
+function render(){
+ const future=shifts.filter(s=>s.d>21), past=shifts.filter(s=>s.d<21)
+ const list=a=>a.map(s=>item(date(s.d),time(s)+' · '+s.h+'시간',money(s.h))).join('')||'등록된 일정이 없어요.'
+ let body
+ if(page===0) body=grid(hero()+actions(),nextShift()+history(false,2))
+ if(page===1) body=grid(card(head('예정된 근무',badge(future.length+'회'))+list(future))+actions()+card(head('다른 요청')+row(link('대타 요청 ›','openForm(3)'),link('근무 불가일 등록 ›','openForm(4)'))),card(head('지난 근무')+list([...past].reverse())))
+ if(page===2) body=grid((last?card('<p>11월 확정 급여</p><h1>'+money(94)+'</h1>','hero'):hero())+card(head('급여 계산 기준')+item('기본 시급','예시 시급',money(1))+(last?item('확정 근무','94시간',money(94)):item('지난 일정',hours(past)+'시간',money(hours(past)))+item('남은 일정',hours(future)+'시간',money(hours(future))))+'<p class="sub">수당 및 공제 전 기본급 예시입니다. 지난 일정은 실제 출퇴근 기록과 다를 수 있어요.</p>'),card(head(last?'11월 주별 내역':'12월 일별 내역',link(last?'12월 보기 ›':'‹ 11월 보기','last=!last;render()'))+(last?[24,22,24,24].map((h,i)=>item((i+1)+'주차',h+'시간',money(h))).join(''):list(shifts))))
+ if(page===3) body=grid(card(head('김민수',badge('직원'))+item('보드게임 카페','시간제 근무','시급 12,000원'))+actions(),history())
+ if(page===4) body=grid(card(head('12월 근무 요약',badge('김민수'))+item('예상 기본급',hours(shifts)+'시간',money(hours(shifts)))+'<p class="sub">승인하면 직원 화면의 일정과 예상 급여가 바뀝니다. 교환·대타는 상대 직원이 수락한 상황을 가정했어요. 근무 불가일은 이후 일정 작성용입니다.</p><button class="primary full" onclick="go(0)">직원 홈 확인하기</button>'),history(true))
+ $('main').innerHTML='<div class="intro"><h1>'+['민수님, 안녕하세요!','내 근무표','내 급여','내 정보','사장님 승인함'][page]+'</h1><small>2026년 12월 21일 월요일 · 예시 데이터</small></div>'+body+'<footer>체험용 화면 · 새로고침하면 처음 상태로 돌아갑니다.</footer>'
+ $('nav').innerHTML=page===4?'':tabs.map((t,i)=>'<button class="'+(page===i?'active':'')+'" onclick="go('+i+')">'+icons[i]+t+'</button>').join('')
+ $('nav').style.display=page===4?'none':'flex'
+ $('#mode').textContent=page===4?'직원으로 돌아가기':'사장님 체험'
+ $('#mode').onclick=()=>go(page===4?0:4)
+}
+function go(i){page=i;last=false;render();window.scrollTo(0,0)}
+function toast(s){clearTimeout(timer);$('#notice').textContent=s;timer=setTimeout(()=>$('#notice').textContent='',3000)}
+function openForm(k){
+ const busy=d=>requests.some(r=>pending(r)&&(r.d===d||r.to===d))
+ const available=Array.from({length:10},(_,i)=>22+i).filter(d=>!busy(d)&&!shifts.some(s=>s.d===d)&&!requests.some(r=>r.d===d&&r.status==='승인 완료'&&['휴가 신청','근무 불가일'].includes(r.type)))
+ const options=k===4?available.map(d=>({d})):shifts.filter(s=>(k===2?s.d<21:s.d>21)&&!busy(s.d))
+ const swaps=[22,25,28,31].filter(d=>available.includes(d))
+ if(!options.length||k===1&&!swaps.length)return toast('신청 가능한 일정이 없어요.')
+ $('#title').textContent=kinds[k]
+ $('#fields').innerHTML='<label>신청 날짜<select id="day">'+options.map(s=>'<option value="'+s.d+'">'+date(s.d)+(s.h?' '+time(s):'')+'</option>').join('')+'</select></label>'+
+ (k===1?'<label>이지은 님과 바꿀 근무<select id="swap">'+swaps.map(d=>'<option value="'+d+'">'+date(d)+' 17:00 ~ 22:00</option>').join('')+'</select></label>':k===3?'<label>대타 직원<select id="who"><option>박준호</option><option>최유진</option></select></label>':k===2?'<label>정정할 종료 시간<select id="end">'+[23,21,24,22].map(h=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label>':'')+'<label>사유 (선택)<input id="reason" maxlength="80" placeholder="예시 사유만 입력해 주세요"></label>'
+ $('form').onsubmit=e=>{
+ e.preventDefault()
+ let d=Number($('#day').value),to=Number($('#swap')?.value),h=Number($('#end')?.value)-17
+ if(k===2&&shifts.find(s=>s.d===d).h===h){$('#end').setCustomValidity('기존과 다른 시간을 선택해 주세요.');$('#end').reportValidity();$('#end').onchange=()=>$('#end').setCustomValidity('');return}
+ let detail=k===1?'이지은 ↔ '+date(to)+' 17:00 ~ 22:00':k===3?$('#who').value:k===2?'17:00 ~ '+(17+h)+':00':''
+ requests.unshift({type:kinds[k],d,to,h,note:[detail,$('#reason').value.trim()].filter(Boolean).join(' · '),status:'승인 대기'})
+ modal.close();go(3);toast('신청 완료 · 사장님 체험에서 승인해 보세요.')
+ }
+ modal.showModal()
+}
+function resolve(i,result){
+ const r=requests[i]
+ if(!pending(r))return
+ if(result===1){
+ if(['휴가 신청','대타 요청','근무 교환'].includes(r.type))shifts=shifts.filter(s=>s.d!==r.d)
+ if(r.to)shifts.push({d:r.to,h:5})
+ if(r.type==='근무 정정')shifts.find(s=>s.d===r.d).h=r.h
+ shifts.sort((a,b)=>a.d-b.d)
+ }
+ r.status=['신청 취소','반려','승인 완료'][result+1];render();toast(r.status)
+}
+render()
+</script></html>
+
+<!-- Lucide icons
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
