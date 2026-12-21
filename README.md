@@ -19,7 +19,7 @@
 | 로컬 React | [http://localhost:5173](http://localhost:5173/) | 홈, 직원 등록, 근무표, 급여, 매출 초안 |
 | 로컬 매출 | [http://localhost:5173/sales](http://localhost:5173/sales) | 샘플 매출 그래프와 POS 연동 화면 |
 | Netlify 운영 | [https://boardmanagement.netlify.app](https://boardmanagement.netlify.app/) | 현재 게시된 임시 운영용 HTML |
-| Netlify 역할별 미리보기 | [로그인](https://boardmanagement.netlify.app/preview/) | 사장님 kayooni 또는 직원 suzi, 공통 체험 번호 0000 |
+| Netlify 역할별 미리보기 | [로그인](https://boardmanagement.netlify.app/preview/) | 별도로 전달받은 사장님 또는 직원 체험 계정 사용 |
 | GitHub | [boardManagement](https://github.com/JangWonJong/boardManagement) | 원격 main 브랜치의 소스 |
 
 로컬 주소는 npm.cmd run dev를 실행하는 동안 접속할 수 있습니다. 5173 포트를 이미 사용 중이면 터미널에 출력된 주소를 이용합니다. Netlify는 연결된 main에 푸시된 커밋을 배포하며, 현재 게시 폴더는 netlify-upload입니다.

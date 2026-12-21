@@ -84,8 +84,7 @@ export function Access({ children }: { children: ReactNode }) {
     <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
     {error && <p role="alert">{error}</p>}
     <button disabled={!current || busy}>{busy ? '확인 중…' : '로그인'}</button>
-    {isDemo && <aside>사장님 <b>kayooni</b> · 직원 <b>suzi</b> · 공통 비밀번호 <b>0000</b><br />
-      공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
+    {isDemo && <aside>공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
   </form></main>
 }
 
