@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Dice5 } from 'lucide-react'
 import { api, dateKey, hours, isDemo, money, setCsrf, shiftPay, type PayrollRow } from './operations'
 import './access.css'
+import { WorkChanges } from './WorkChanges'
 
 type Role = 'OWNER' | 'EMPLOYEE'
 type Session = { role: Role | null; csrf: string }
@@ -40,7 +41,7 @@ export function Access({ children }: { children: ReactNode }) {
     session().then(data => {
       if (isDemo && data.role === 'EMPLOYEE') location.replace('/staff-demo/')
       else setCurrent(data)
-    }).catch(() => setError('서버 연결을 확인한 뒤 새로고침해 주세요.'))
+    }).catch(() => setError('저장 서버에 연결할 수 없습니다. 연결 후 새로고침해 주세요.'))
     const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
     window.addEventListener('pageshow', restore)
     return () => window.removeEventListener('pageshow', restore)
@@ -80,8 +81,8 @@ export function Access({ children }: { children: ReactNode }) {
     <Dice5 size={38} color="#18634e" />
     <h1>보드게임 카페</h1>
     <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '매장 계정으로 로그인해 주세요.'}</p>
-    <label>아이디<input name="username" autoComplete="username" required /></label>
-    <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
+    <label>아이디<input disabled={!current} name="username" autoComplete="username" required /></label>
+    <label>비밀번호<input disabled={!current} name="password" type="password" autoComplete="current-password" required /></label>
     {error && <p role="alert">{error}</p>}
     <button disabled={!current || busy}>{busy ? '확인 중…' : '로그인'}</button>
     {isDemo && <aside>공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
@@ -89,6 +90,7 @@ export function Access({ children }: { children: ReactNode }) {
 }
 
 function EmployeeHome() {
+  const [revision, setRevision] = useState(0)
   const [month, setMonth] = useState(dateKey(new Date()).slice(0, 7))
   const [row, setRow] = useState<PayrollRow>()
   const [error, setError] = useState(false)
@@ -100,9 +102,10 @@ function EmployeeHome() {
       .then(data => { if (active) setRow(data) })
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
-  }, [month])
+  }, [month, revision])
   return <main className="personal">
     <AccountBar employee />
+    <WorkChanges entries={row?.entries ?? []} refresh={() => setRevision(v => v + 1)} />
     <label>조회 월 <input type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value) }} /></label>
     {error && <p role="alert">근무 내역을 불러올 수 없습니다.</p>}
     {row && <>

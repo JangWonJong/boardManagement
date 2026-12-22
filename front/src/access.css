@@ -14,3 +14,11 @@
 .personal section { background:#145541; color:white; border-radius:18px; margin:18px 0; padding:24px }
 .personal section h2 { font-size:30px; color:white }
 .personal .item { border-bottom:1px solid #e2ebe4; padding:14px 0; line-height:1.7 }
+.changes { border:1px solid #dce7e0; background:white; padding:16px; border-radius:16px; margin:16px 0; overflow-wrap:anywhere }
+.changes article { border-top:1px solid #e2ebe4; margin-top:12px; padding-top:12px; font-size:14px; line-height:1.8 }
+.changes label { min-width:0; flex:1 }
+.changes button,.changes select { font:inherit; font-size:14px; padding:10px; border:0; border-radius:10px; color:#145541; background:#eaf3ec; cursor:pointer }
+.changes select { width:100%; margin-top:12px }
+.changes input[type=checkbox] { width:auto; display:inline }
+.changes form button { width:100%; background:#145541; color:white; margin-top:10px }
+.changes button:disabled { opacity:.5 }

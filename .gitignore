@@ -6,3 +6,4 @@ dist/
 .env.*
 backend/target/
 netlify-upload/preview/
+netlify-upload/app/

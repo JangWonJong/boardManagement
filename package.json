@@ -7,6 +7,7 @@
     "front"
   ],
   "scripts": {
+    "build:netlify": "npm run build --workspace front -- --mode demo --outDir ../netlify-upload/preview --emptyOutDir && npm run build --workspace front -- --mode hosted --outDir ../netlify-upload/app --emptyOutDir",
     "dev": "npm run dev --workspace front",
     "build": "npm run build --workspace front",
     "preview": "npm run preview --workspace front"

@@ -36,7 +36,7 @@ class AccountSecurity {
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/v1/session").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/me/payroll").hasRole("EMPLOYEE")
+                .requestMatchers("/api/v1/me/**").hasRole("EMPLOYEE")
                 .anyRequest().hasRole("OWNER"))
             .requestCache(cache -> cache.disable())
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, e) -> res.setStatus(401)))

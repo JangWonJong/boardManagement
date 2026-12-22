@@ -2,7 +2,9 @@ import { HomeSalesTrend } from './SalesTrend'
 import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { dateKey, hours, isDemo, money, paidMinutes, shiftPay, useOperations } from '../operations'
+import { useEffect, useState } from 'react'
+import { api, dateKey, hours, isDemo, money, useOperations, type PayrollRow } from '../operations'
+import { WorkChanges } from '../WorkChanges'
 
 const shortcuts = [
   { path: '/schedule', label: '근무표', description: '오늘과 이번 달 일정', Icon: CalendarDays },
@@ -12,14 +14,22 @@ const shortcuts = [
 ]
 
 export function Home() {
-  const { staff, shifts } = useOperations()
+  const { staff, shifts, refresh } = useOperations()
   const today = dateKey(new Date())
-  const monthShifts = shifts.filter(shift => shift.date.startsWith(today.slice(0, 7)))
+  const month = today.slice(0, 7)
+  const [payroll, setPayroll] = useState<PayrollRow[]>()
+  useEffect(() => {
+    let active = true
+    api<PayrollRow[]>('/payroll?month=' + month).then(rows => {
+      if (active) setPayroll(rows)
+    }).catch(() => { if (active) setPayroll(undefined) })
+    return () => { active = false }
+  }, [shifts, month])
   const todayShifts = shifts.filter(shift => shift.date === today).sort((a, b) => a.start.localeCompare(b.start))
   const summary = [
     { label: '오늘 근무', value: new Set(todayShifts.map(shift => shift.staffId)).size + '명', Icon: CalendarDays },
-    { label: '이번 달 근무시간', value: hours(monthShifts.reduce((sum, shift) => sum + paidMinutes(shift), 0)), Icon: Clock },
-    { label: '예상 인건비', value: money(monthShifts.reduce((sum, shift) => sum + shiftPay(shift), 0)), Icon: Coins },
+    { label: '이번 달 근무시간', value: payroll ? hours(payroll.reduce((sum, row) => sum + row.minutes, 0)) : '—', Icon: Clock },
+    { label: '예상 인건비', value: payroll ? money(payroll.reduce((sum, row) => sum + row.pay, 0)) : '—', Icon: Coins },
     { label: '등록 직원', value: staff.length + '명', Icon: Users },
   ]
   return (
@@ -37,6 +47,7 @@ export function Home() {
           </div>
         ))}
       </dl>
+      {!isDemo && <WorkChanges refresh={refresh} />}
 
       <section className="home-shortcut-section" aria-labelledby="home-shortcuts">
         <h3 id="home-shortcuts">바로가기</h3>

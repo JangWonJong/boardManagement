@@ -41,7 +41,9 @@ public class OperationsController {
         @NotNull @Min(0) @Max(1439) Integer breakMinutes,
         boolean repeat
     ) {}
-    record PayrollRow(Employee person, List<Shift> entries, long minutes, long pay) {}
+    record PaidShift(long id, long staffId, LocalDate date, String start, String end, int breakMinutes,
+                     int wage, Long approvalId, int minutes, long pay) {}
+    record PayrollRow(Employee person, List<PaidShift> entries, long minutes, long pay) {}
 
     @GetMapping("/staff")
     public List<Employee> employees() {
@@ -93,6 +95,7 @@ public class OperationsController {
         int wage = currentWage(input.staffId());
         List<Shift> result = new ArrayList<>();
         for (int week = 0; week < (input.repeat() ? 4 : 1); week++) {
+            checkOverlap(input, input.date().plusWeeks(week), null);
             result.add(db.queryForObject(
                 "INSERT INTO shifts(staff_id, work_date, start_time, end_time, break_minutes, wage) VALUES (?, ?, ?, ?, ?, ?) RETURNING " + SHIFT_FIELDS,
                 SHIFT, input.staffId(), input.date().plusWeeks(week), LocalTime.parse(input.start()),
@@ -105,8 +108,11 @@ public class OperationsController {
     @Transactional
     public Shift updateShift(@PathVariable long id, @Valid @RequestBody ShiftInput input) {
         validateBreak(input);
+        long original = lockEmployees(id, input.staffId());
         Shift existing = required(db.query("SELECT " + SHIFT_FIELDS + " FROM shifts WHERE id = ? FOR UPDATE", SHIFT, id),
             "근무 일정을 찾을 수 없습니다.");
+        if (original != existing.staffId()) throw new ResponseStatusException(HttpStatus.CONFLICT, "담당 직원이 변경되었습니다.");
+        checkOverlap(input, input.date(), id);
         int wage = existing.staffId() == input.staffId() ? existing.wage() : currentWage(input.staffId());
         return db.queryForObject(
             "UPDATE shifts SET staff_id = ?, work_date = ?, start_time = ?, end_time = ?, break_minutes = ?, wage = ? WHERE id = ? RETURNING " + SHIFT_FIELDS,
@@ -115,7 +121,9 @@ public class OperationsController {
 
     @DeleteMapping("/shifts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void deleteShift(@PathVariable long id) {
+        lockEmployees(id, null);
         if (db.update("DELETE FROM shifts WHERE id = ?", id) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "근무 일정을 찾을 수 없습니다.");
         }
@@ -128,28 +136,57 @@ public class OperationsController {
             SELECT e.id, e.name, e.wage FROM employees e JOIN accounts a ON a.employee_id = e.id
             WHERE a.username = ? AND a.role = 'EMPLOYEE'
             """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
-        var work = db.query("SELECT " + SHIFT_FIELDS + " FROM shifts WHERE staff_id = ? AND work_date >= ? AND work_date < ? ORDER BY work_date, start_time, id",
-            SHIFT, person.id(), month.atDay(1), month.plusMonths(1).atDay(1));
-        return summarize(person, work);
+        return summarize(person, settled(month, person.id()));
     }
 
     @GetMapping("/payroll")
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public List<PayrollRow> payroll(@RequestParam YearMonth month) {
-        var entries = shifts(month.atDay(1), month.plusMonths(1).atDay(1));
-        Map<Long, List<Shift>> byEmployee = new HashMap<>();
+        var entries = settled(month, null);
+        Map<Long, List<PaidShift>> byEmployee = new HashMap<>();
         entries.forEach(shift -> byEmployee.computeIfAbsent(shift.staffId(), key -> new ArrayList<>()).add(shift));
         return employees().stream().map(person -> summarize(person, byEmployee.getOrDefault(person.id(), List.of()))).toList();
     }
 
-    private PayrollRow summarize(Employee person, List<Shift> work) {
-        long minutes = work.stream().mapToLong(this::paidMinutes).sum();
-        long pay = work.stream().mapToLong(shift -> (paidMinutes(shift) * shift.wage() + 30L) / 60L).sum();
-        return new PayrollRow(person, work, minutes, pay);
+    private List<PaidShift> settled(YearMonth month, Long staffId) {
+        return db.query("""
+            SELECT shift_id, staff_id, work_date, to_char(actual_start,'HH24:MI') AS start,
+                   to_char(actual_end,'HH24:MI') AS finish, break_minutes, wage, approval_id, minutes, base_pay
+            FROM work_settlement
+            WHERE work_date >= ? AND work_date < ? AND (?::bigint IS NULL OR staff_id=?)
+            ORDER BY work_date, actual_start, shift_id
+            """, (rs, i) -> new PaidShift(rs.getLong("shift_id"), rs.getLong("staff_id"),
+                rs.getObject("work_date", LocalDate.class), rs.getString("start"), rs.getString("finish"),
+                rs.getInt("break_minutes"), rs.getInt("wage"), rs.getObject("approval_id", Long.class),
+                rs.getInt("minutes"), rs.getLong("base_pay")),
+            month.atDay(1), month.plusMonths(1).atDay(1), staffId, staffId);
+    }
+
+    private PayrollRow summarize(Employee person, List<PaidShift> work) {
+        return new PayrollRow(person, work, work.stream().mapToLong(PaidShift::minutes).sum(),
+            work.stream().mapToLong(PaidShift::pay).sum());
+    }
+
+    private long lockEmployees(long shiftId, Long next) {
+        long original = required(db.queryForList("SELECT staff_id FROM shifts WHERE id=?", Long.class, shiftId),
+            "근무 일정을 찾을 수 없습니다.");
+        db.queryForList("SELECT id FROM employees WHERE id IN (?,?) ORDER BY id FOR UPDATE", Long.class, original, next);
+        return original;
+    }
+
+    private void checkOverlap(ShiftInput input, LocalDate date, Long except) {
+        LocalDateTime start = date.atTime(LocalTime.parse(input.start()));
+        LocalDateTime end = start.plusMinutes(duration(input.start(), input.end()));
+        if (Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM effective_work WHERE staff_id=? AND shift_id IS DISTINCT FROM ?
+                    AND actual_start < ? AND actual_end > ?)
+                """, Boolean.class, input.staffId(), except, end, start))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 근무와 시간이 겹칩니다.");
+        }
     }
 
     private int currentWage(long id) {
-        return required(db.query("SELECT id, name, wage FROM employees WHERE id = ? FOR KEY SHARE", EMPLOYEE, id),
+        return required(db.query("SELECT id, name, wage FROM employees WHERE id = ? FOR UPDATE", EMPLOYEE, id),
             "직원을 찾을 수 없습니다.").wage();
     }
 
@@ -167,9 +204,5 @@ public class OperationsController {
         if (input.breakMinutes() >= duration(input.start(), input.end())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "휴게시간은 전체 근무시간보다 짧아야 합니다.");
         }
-    }
-
-    private long paidMinutes(Shift shift) {
-        return duration(shift.start(), shift.end()) - shift.breakMinutes();
     }
 }

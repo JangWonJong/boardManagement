@@ -4,7 +4,8 @@ import { useOutletContext } from 'react-router-dom'
 
 export type Employee = { id: number; name: string; wage: number }
 export type Shift = { id: number; staffId: number; date: string; start: string; end: string; breakMinutes: number; wage: number }
-export type PayrollRow = { person: Employee; entries: Shift[]; minutes: number; pay: number }
+export type PaidShift = Shift & { approvalId?: number | null }
+export type PayrollRow = { person: Employee; entries: PaidShift[]; minutes: number; pay: number }
 type Records = { staff: Employee[]; shifts: Shift[] }
 
 export const isDemo = import.meta.env.MODE === 'demo'

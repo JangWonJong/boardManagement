@@ -1,5 +1,38 @@
 # Spring Boot 백엔드
 
+## V4 근무시간 변경
+
+직원과 사장님 모두 세션으로 로그인합니다. 공통 경로는 `/api/v1`이며 모든 POST에는 로그인 후 받은 CSRF 토큰이 필요합니다.
+
+| 역할 | 메서드와 경로 | 처리 |
+| --- | --- | --- |
+| 직원 | POST /me/work-changes | 연장·단축 신청, 성공 시 201 |
+| 직원 | GET /me/work-changes | 본인 신청 내역 |
+| 직원 | POST /me/work-changes/{id}/cancel | 대기 중인 본인 신청 취소 |
+| 사장님 | GET /work-changes?status=PENDING | 대기 목록. 상태를 생략하면 전체 내역 |
+| 사장님 | POST /work-changes/{id}/approve | 승인 |
+| 사장님 | POST /work-changes/{id}/reject | 반려. 본문 예시 `{"note":"마감 시각을 확인해 주세요"}` |
+
+직원 신청 본문 예시
+
+```json
+{
+  "shiftId": 1,
+  "baseApprovalId": null,
+  "requestedStart": "2025-01-31T17:00",
+  "requestedEnd": "2025-01-31T23:30",
+  "reason": "마감 지연"
+}
+```
+
+개인 급여 내역의 `entries[].id`와 `approvalId`를 각각 shiftId와 baseApprovalId에 사용합니다. 첫 신청은 null이며 재신청은 직전 승인 ID를 보냅니다. 시각은 한국 현지 분 단위이며 익일 퇴근은 다음 날짜를 명시합니다. 시작일은 고정하고, 종료가 지난 24시간 미만의 근무만 허용합니다. 휴게와 적용 시급은 근무표에서 가져옵니다. deltaMinutes와 deltaPay는 직전 기준 대비 증감입니다.
+
+승인 시 두 급여 API가 같은 work_settlement 뷰에서 새 시간을 읽습니다. 대기·반려·취소는 정산을 바꾸지 않습니다. /shifts는 예정 시간 그대로입니다. 이력이 있는 근무는 삭제할 수 없고 대기 또는 승인된 근무는 직접 수정할 수 없습니다. 잘못된 입력은 400, 권한 부족은 403, 중복 처리·오래된 기준·승인 시 시간 겹침은 409입니다.
+
+저장소 루트에서 Maven 패키징 후 `node backend/test/work-changes.mjs`로 검증합니다. 로컬 PostgreSQL의 독립 스키마에 Flyway를 실행하고 테스트가 끝나면 해당 스키마만 삭제합니다.
+
+## 로컬 실행
+
 Java 17, Maven, Docker Compose가 필요합니다. Docker 대신 로컬 PostgreSQL을 사용할 경우 BOARDGAME_DB_URL, BOARDGAME_DB_USER, BOARDGAME_DB_PASSWORD 환경 변수를 지정합니다.
 
 저장소 루트에서 PostgreSQL을 시작한 뒤 Spring Boot를 실행합니다.
