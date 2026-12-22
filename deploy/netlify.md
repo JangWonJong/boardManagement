@@ -12,6 +12,12 @@
 
 ## 로컬 검증
 
+Railway와 Neon의 무료 환경에서는 운영 프로필이 유휴 연결을 유지하지 않고 최대 4개까지만 사용한다. 유휴 연결은 60초 이후 정리 대상이 되며 주기적인 keepalive는 비활성화한다. 앱과 DB가 함께 절전 상태라면 첫 요청이 시간 제한을 넘길 수 있다. 쓰기 응답이 끊긴 경우 먼저 목록을 다시 조회한다.
+
+Neon은 Flyway가 사용하는 직접 연결 호스트를 지정한다. JDBC URL은 `jdbc:postgresql://<direct-host>:5432/<database>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` 형식을 사용한다. 사용자명과 암호는 URL에 넣지 않는다. Railway는 backend를 루트로 설정하고 hosted 프로필을 활성화한다. 무료 플랜의 남은 크레딧과 외부 DB 연결 가능 여부를 확인하고, 유료 업그레이드 없이 진행한다.
+
+### 회귀 테스트
+
 저장소 루트에서 Maven 패키징 후 node backend/test/work-changes.mjs --hosted 를 실행한다. 로컬 PostgreSQL 별도 스키마에 운영 프로필을 연결한다. 외부 HTTPS 전송만 로컬로 대체하므로 실제 Netlify 도메인과 쿠키 전달은 배포 후 확인해야 한다.
 
 운영 서버를 교체하기 전에 DB 백업과 복구를 점검한다. 연결 실패 시 체험용 저장소로 전환하지 않는다. 연장·단축 외의 휴가, 교환, 대타와 매출 통계는 실데이터 대상에서 제외한다.
