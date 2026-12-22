@@ -378,3 +378,9 @@ button.day[aria-pressed="true"] { background: var(--manager-green); color: #fff;
 
 .home-sales-total { display: block; color: var(--manager-green); font-size: clamp(28px, 5vw, 40px); }
 .home-sales-change { color: var(--manager-green); font-size: 13px; }
+
+.initial-shift { display:grid; gap:14px; border:1px solid var(--manager-border); border-radius:14px; padding:16px; background:#f6faf7; min-width:0 }
+.shift-fields { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:12px }
+.shift-fields label,.operation-form { min-width:0 }
+.shift-fields input { width:100%; box-sizing:border-box }
+.initial-shift input[type=checkbox] { accent-color:var(--manager-green); width:17px; height:17px }

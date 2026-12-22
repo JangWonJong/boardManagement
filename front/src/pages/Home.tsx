@@ -62,7 +62,7 @@ export function Home() {
         </div>
       </section>
 
-      <HomeSalesTrend />
+      {isDemo ? <HomeSalesTrend /> : <section className="panel line"><div><h3>오늘 매출</h3><p className="muted">등록된 매출 내역이 없습니다.</p></div><Link className="secondary" to="/sales">매출 관리</Link></section>}
 
       <div className="home-details">
         <section className="panel">
@@ -79,7 +79,7 @@ export function Home() {
           <h3>매출 연동 상태</h3>
           <Link to="/sales?view=pos" className="home-status-link">
             <Plug size={18} aria-hidden="true" />
-            <span><strong>POS 미연결</strong><small>연동 상태와 테이블 매핑 보기</small></span>
+            <span><strong>POS 미연결</strong><small>연동 상태 보기</small></span>
             <ChevronRight size={16} aria-hidden="true" />
           </Link>
         </section>

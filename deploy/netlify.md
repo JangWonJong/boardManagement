@@ -6,7 +6,7 @@
 
 1. 별도 영속 PostgreSQL과 백업을 준비한다. 기존 PC의 DB 포트는 외부에 열지 않는다.
 2. 백엔드 서비스의 빌드 루트를 backend로 지정하고 Dockerfile로 실행한다. SPRING_PROFILES_ACTIVE=hosted, BOARDGAME_DB_URL(JDBC), BOARDGAME_DB_USER, BOARDGAME_DB_PASSWORD, BOARDGAME_GATEWAY_SECRET을 서버 환경에만 둔다. 내부망 DB를 사용하고 외부 연결은 인증서 검증이 가능한 TLS를 사용한다. PORT는 호스트가 지정하며 기본은 8080이다.
-3. 서버 로그에서 Flyway V4 성공을 확인한다. 운영 DB의 accounts에 별도 BCrypt 해시로 OWNER를 등록한다. 직원 등록 후 EMPLOYEE 계정의 employee_id에 직원 번호를 연결한다. 체험 계정과 암호를 재사용하지 않는다. 계정 발급 화면은 아직 없다.
+3. 서버 로그에서 Flyway V5 성공을 확인한다. 최초 OWNER는 별도 BCrypt 해시로 한 번만 발급한다. 이후 직원 등록 시 이름을 로그인 아이디로 사용하는 EMPLOYEE 계정이 자동으로 생성된다. 기존 계정은 유지되며 기존 직원에 대한 자동 발급은 없다. 공통 초기 비밀번호가 그대로인 동안 이름만 아는 사람도 로그인할 수 있으므로 직원이 등록 직후 개인 비밀번호로 변경하도록 안내한다.
 4. Netlify Production의 Functions 환경에 BOARDGAME_PUBLIC_ORIGIN=https://boardmanagement.netlify.app 및 BOARDGAME_API_ORIGIN(백엔드 HTTPS 주소, 경로와 끝 슬래시 제외), BOARDGAME_GATEWAY_SECRET을 설정한다. 양쪽 비밀키는 동일한 32바이트 이상의 무작위 값을 사용한다. VITE_ 변수나 저장소에 넣지 않는다. DB 암호는 Netlify에 전달하지 않는다.
 5. npm run build:netlify로 두 빌드를 생성한다. 배포 후 /app/에서 테스트 직원 등록, 근무 저장, 다른 브라우저에서 본인 조회와 변경 신청, 사장님 승인, 재로그인 후 양쪽 급여 일치를 확인한다. /preview/에서는 운영 데이터를 조회하지 않는다.
 

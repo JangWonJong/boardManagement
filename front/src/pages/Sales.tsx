@@ -1,3 +1,4 @@
+import { isDemo } from '../operations'
 import { MonthlySalesTrend } from './SalesTrend'
 import { BadgeDollarSign, CalendarDays, ChevronRight, CircleAlert, Plug, RotateCcw, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -60,6 +61,13 @@ function HourlySalesChart() {
 
 export function Sales() {
   const [params] = useSearchParams()
+  if (!isDemo) return <>
+    <h2>매출 관리</h2>
+    <section className="panel">
+      <div className="line"><h3>매출 내역</h3><span className="sales-status sales-icon-label"><Plug size={15} />POS 미연결</span></div>
+      <p className="empty">등록된 매출 내역이 없습니다.</p>
+    </section>
+  </>
   const view = views.find(({ id }) => id === params.get('view'))?.id ?? 'overview'
   const rows = [...tables, unmapped]
   const paid = rows.reduce((sum, row) => sum + row.paid, 0)

@@ -22,3 +22,9 @@
 .changes input[type=checkbox] { width:auto; display:inline }
 .changes form button { width:100%; background:#145541; color:white; margin-top:10px }
 .changes button:disabled { opacity:.5 }
+
+.password-settings { margin:12px 0; text-align:right }
+.password-settings form,.password-settings p { text-align:left; padding:14px; border-radius:14px; background:#f4f8f5 }
+.password-settings p { color:#61450c; background:#fff6dc; line-height:1.6 }
+.password-settings button { padding:9px 13px; border:none; border-radius:10px; background:#eaf3ec; color:#145541; cursor:pointer; font:inherit; font-size:14px }
+.password-settings form button { width:100%; background:#145541; color:white }

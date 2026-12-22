@@ -58,7 +58,7 @@ async function stop() {
     await exited
   }
 }
-async function login(username) {
+async function login(username,password='isolated-test-only',expected=204) {
   let cookie = '', csrf = ''
   async function call(path, status=200, data, method=data === undefined ? 'GET' : 'POST') {
     const form = data instanceof URLSearchParams
@@ -73,7 +73,7 @@ async function login(username) {
     return body && JSON.parse(body)
   }
   csrf = (await call('/session')).csrf
-  await call('/login',204,new URLSearchParams({username,password:'isolated-test-only'}))
+  await call('/login',expected,new URLSearchParams({username,password}))
   csrf = (await call('/session')).csrf
   return call
 }
@@ -158,6 +158,34 @@ try {
   owner=await login('boss')
   await payroll(420,84000,night.id)
   console.log('PASS including restart')
+  const schedule={date:'2025-02-01',start:'17:00',end:'23:00',breakMinutes:30,repeat:true}
+  const hire={name:'테스트',wage:12000,schedule}
+  await owner('/staff',400,{...hire,schedule:{...schedule,breakMinutes:360}})
+  const person=await owner('/staff',201,hire)
+  await owner('/staff',409,hire)
+  await owner('/staff',409,{...hire,name:'boss'})
+  assert.equal((await owner('/staff')).length,3)
+  const worker=await login(hire.name,'0000')
+  const old=await login(hire.name,'0000')
+  assert.equal((await worker('/session')).initialPassword,true)
+  await worker('/staff',403)
+  const feb=await worker('/me/payroll?month=2025-02')
+  assert.deepEqual([feb.entries.length,feb.pay],[4,264000])
+  const change={currentPassword:'0000',newPassword:randomUUID()}
+  await worker('/me/password',400,{...change,currentPassword:'incorrect'})
+  await worker('/me/password',204,change)
+  assert.equal((await worker('/session')).initialPassword,false)
+  await old('/me/payroll?month=2025-02',401)
+  await login(hire.name,'0000',401)
+  await owner('/staff/'+person.id,200,{name:'이름변경',wage:13500},'PUT')
+  await login(hire.name,change.newPassword,401)
+  const renamed=await login('이름변경',change.newPassword)
+  assert.equal((await renamed('/me/payroll?month=2025-02')).pay,264000)
+  await owner('/staff/'+person.id,409,undefined,'DELETE')
+  const single=await owner('/staff',201,{name:'삭제확인',wage:12000})
+  await owner('/staff/'+single.id,204,undefined,'DELETE')
+  await login('삭제확인','0000',401)
+  console.log('PASS staff signup, duplicate rollback, schedule, payroll, rename and password change')
 } catch (error) {
   console.error(logs.split('\n').filter(line=>/ERROR|Caused by:/.test(line)).slice(-6))
   throw error

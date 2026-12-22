@@ -5,7 +5,7 @@ import './access.css'
 import { WorkChanges } from './WorkChanges'
 
 type Role = 'OWNER' | 'EMPLOYEE'
-type Session = { role: Role | null; csrf: string }
+type Session = { role: Role | null; csrf: string; initialPassword?: boolean }
 const demoKey = 'cafe.demo.role'
 const base = import.meta.env.BASE_URL
 
@@ -76,11 +76,11 @@ export function Access({ children }: { children: ReactNode }) {
   }
 
   if (current?.role === 'OWNER') return <>{children}</>
-  if (current?.role === 'EMPLOYEE') return <EmployeeHome />
+  if (current?.role === 'EMPLOYEE') return <EmployeeHome initialPassword={!!current.initialPassword} />
   return <main className="access-page"><form className="access-card" onSubmit={login}>
     <Dice5 size={38} color="#18634e" />
     <h1>보드게임 카페</h1>
-    <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '매장 계정으로 로그인해 주세요.'}</p>
+    <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '직원은 등록된 이름을 아이디로 사용하세요.'}</p>
     <label>아이디<input disabled={!current} name="username" autoComplete="username" required /></label>
     <label>비밀번호<input disabled={!current} name="password" type="password" autoComplete="current-password" required /></label>
     {error && <p role="alert">{error}</p>}
@@ -89,7 +89,43 @@ export function Access({ children }: { children: ReactNode }) {
   </form></main>
 }
 
-function EmployeeHome() {
+function PasswordSettings({ initial }: { initial: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [notice, setNotice] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  async function change(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const fields = new FormData(event.currentTarget)
+    const currentPassword = String(fields.get('currentPassword'))
+    const newPassword = String(fields.get('newPassword'))
+    if (newPassword !== fields.get('confirmPassword')) return setMessage('새 비밀번호가 서로 다릅니다.')
+    setBusy(true)
+    setMessage('')
+    try {
+      await api('/me/password', 'POST', { currentPassword, newPassword })
+      setNotice(false)
+      setOpen(false)
+      setMessage('비밀번호를 변경했습니다. 다른 기기에서는 다시 로그인해 주세요.')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '비밀번호를 변경하지 못했습니다.')
+    } finally { setBusy(false) }
+  }
+  return <div className="password-settings">
+    {notice && <p>초기 비밀번호를 사용 중입니다. 내 급여를 보호하려면 비밀번호를 변경해 주세요.</p>}
+    <button type="button" disabled={busy} onClick={() => { setOpen(!open); setMessage('') }}>{open ? '취소' : '비밀번호 변경'}</button>
+    {open && <form onSubmit={change}>
+      <label>현재 비밀번호<input name="currentPassword" autoComplete="current-password" type="password" required /></label>
+      <label>새 비밀번호 (8자 이상)<input name="newPassword" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
+      <label>새 비밀번호 확인<input name="confirmPassword" autoComplete="new-password" type="password" required /></label>
+      <button disabled={busy}>{busy ? '저장 중…' : '변경 저장'}</button>
+    </form>}
+    {message && <p role="status">{message}</p>}
+  </div>
+}
+
+function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
   const [revision, setRevision] = useState(0)
   const [month, setMonth] = useState(dateKey(new Date()).slice(0, 7))
   const [row, setRow] = useState<PayrollRow>()
@@ -105,6 +141,7 @@ function EmployeeHome() {
   }, [month, revision])
   return <main className="personal">
     <AccountBar employee />
+    <PasswordSettings initial={initialPassword} />
     <WorkChanges entries={row?.entries ?? []} refresh={() => setRevision(v => v + 1)} />
     <label>조회 월 <input type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value) }} /></label>
     {error && <p role="alert">근무 내역을 불러올 수 없습니다.</p>}

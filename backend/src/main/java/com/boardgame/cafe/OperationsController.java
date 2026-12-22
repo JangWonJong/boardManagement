@@ -26,13 +26,20 @@ public class OperationsController {
         rs.getInt("break_minutes"), rs.getInt("wage"));
 
     private final JdbcTemplate db;
+    private final EmployeeAccess access;
 
-    public OperationsController(JdbcTemplate db) {
+    public OperationsController(JdbcTemplate db, EmployeeAccess access) {
+        this.access = access;
         this.db = db;
     }
 
     record Employee(long id, String name, int wage) {}
-    record EmployeeInput(@NotBlank @Size(max = 30) String name, @NotNull @Positive Integer wage) {}
+    record EmployeeInput(@NotBlank @Size(max = 30) String name, @NotNull @Positive Integer wage,
+                         @Valid InitialShift schedule) {}
+    record InitialShift(@NotNull LocalDate date,
+        @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
+        @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String end,
+        @NotNull @Min(0) @Max(1439) Integer breakMinutes, boolean repeat) {}
     record Shift(long id, long staffId, LocalDate date, String start, String end, int breakMinutes, int wage) {}
     record ShiftInput(
         @NotNull @Positive Long staffId, @NotNull LocalDate date,
@@ -52,21 +59,31 @@ public class OperationsController {
 
     @PostMapping("/staff")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public Employee createEmployee(@Valid @RequestBody EmployeeInput input) {
-        return db.queryForObject("INSERT INTO employees(name, wage) VALUES (?, ?) RETURNING id, name, wage",
+        Employee person = db.queryForObject("INSERT INTO employees(name, wage) VALUES (?, ?) RETURNING id, name, wage",
             EMPLOYEE, input.name().strip(), input.wage());
+        access.register(person.id(), person.name());
+        InitialShift s = input.schedule();
+        if (s != null) createShifts(new ShiftInput(person.id(), s.date(), s.start(), s.end(), s.breakMinutes(), s.repeat()));
+        return person;
     }
 
     @PutMapping("/staff/{id}")
+    @Transactional
     public Employee updateEmployee(@PathVariable long id, @Valid @RequestBody EmployeeInput input) {
-        return required(db.query("UPDATE employees SET name = ?, wage = ? WHERE id = ? RETURNING id, name, wage",
+        Employee person = required(db.query("UPDATE employees SET name = ?, wage = ? WHERE id = ? RETURNING id, name, wage",
             EMPLOYEE, input.name().strip(), input.wage(), id), "직원을 찾을 수 없습니다.");
+        access.rename(id,person.name());
+        return person;
     }
 
     @DeleteMapping("/staff/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void deleteEmployee(@PathVariable long id) {
         try {
+            db.update("DELETE FROM accounts WHERE employee_id = ? AND login_name IS NOT NULL", id);
             if (db.update("DELETE FROM employees WHERE id = ?", id) == 0) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "직원을 찾을 수 없습니다.");
             }
