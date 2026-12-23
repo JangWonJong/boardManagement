@@ -369,7 +369,6 @@ a.sales-status { color: #44564e; text-decoration: none; background: #e9eee9; }
 .operation-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .operation-actions button, .schedule-board button, .payroll-person summary { cursor: pointer; }
 .operation-primary { background: var(--manager-green); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 650; }
-.operation-export { margin-top: 12px; }
 button.day { position: relative; border: 1px solid transparent; color: inherit; }
 button.day:hover { border-color: var(--manager-green); }
 button.day[aria-pressed="true"] { background: var(--manager-green); color: #fff; }

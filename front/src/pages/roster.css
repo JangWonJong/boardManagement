@@ -1,6 +1,4 @@
-.roster-heading { margin: 0 0 18px; flex-wrap: wrap }
-.roster-heading h2 { font-size: clamp(22px, 2vw, 30px) }
-.roster-heading button, .batch button, .excel-tools label, .month-title, .roster .secondary {
+.batch button, .excel-tools label, .month-title, .roster .secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
 }
 .roster .secondary, .batch .secondary { background: white; color: #24483f; border-color: #d7e1dc }
@@ -51,7 +49,7 @@
 }
 .batch-layout { display:grid; grid-template-columns: minmax(300px, 2fr) minmax(270px, 3fr); gap: 24px }
 .batch .operation-form { margin: 0 }
-.batch :disabled, .roster-heading :disabled { opacity:.55; cursor:not-allowed }
+.batch :disabled { opacity:.55; cursor:not-allowed }
 .excel-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:15px 0 20px; padding:14px; background:#f4f8f5; border-radius:12px }
 .excel-tools label { position:relative; border-radius:10px; padding:10px 12px; color:white; background:#18604a; font-size:13px; font-weight:600 }
 .excel-tools label:focus-within { outline:2px solid #347c65; outline-offset:3px }
@@ -102,17 +100,18 @@
 }
 
 .plan-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px }
-.plan-stats div { background:white; padding:16px; border:1px solid #dce5df; border-radius:14px; display:grid; gap:7px }
-.plan-stats div:last-child { background:#124d3d; color:white; border-color:#124d3d }
-.plan-stats span { font-size:13px; opacity:.85 }
+.plan-stats div {
+  padding:16px; border:1px solid var(--manager-border); border-radius:14px;
+  display:grid; gap:7px; color:#233631; background:white;
+}
+.plan-stats div:last-child strong { color:#12634f }
+.plan-stats span { font-size:13px; color:#586762 }
 .plan-stats strong { font-size:clamp(17px,1.5vw,24px); overflow-wrap:anywhere; letter-spacing:-.03em }
-.planner-tools, .planner-tools fieldset, .bulk-row, .pattern-day { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
-.planner-tools { margin-bottom:14px; justify-content:space-between }
-.planner-tools fieldset { padding:0; border:0; margin:0; min-width:0 }
-.planner-tools select, .planner-tools button, .planner .secondary { font-size:14px; border:1px solid #d4e2d9; padding:10px 13px; border-radius:10px; cursor:pointer; color:#194836; background:white; max-width:100% }
-.planner-tools button:nth-child(2), .review-cost { background:#e3f2e9; color:#18503c; font-weight:600 }
-.planner-tools button:hover, .planner .secondary:hover {border-color:#197151}
-.planner-tools :disabled, .planner button:disabled {opacity:.55;cursor:not-allowed}
+.bulk-row, .pattern-day { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.management-heading select, .planner .secondary { font-size:14px; border:1px solid #d4e2d9; padding:10px 13px; border-radius:10px; cursor:pointer; color:#194836; background:white; max-width:100% }
+.review-cost { background:#e3f2e9; color:#18503c; font-weight:600 }
+.planner .secondary:hover {border-color:#197151}
+.planner button:disabled {opacity:.55;cursor:not-allowed}
 .planner label { min-width:0 }
 .pattern-day,.bulk-row { border-bottom:1px solid #e4ece6; padding:10px 0; font-size:14px }
 .pattern-day { justify-content:space-between; min-width:0 }
@@ -129,9 +128,68 @@
   .plan-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
   .plan-stats div { padding:11px }
   .plan-stats span { font-size:12px }
-  .planner-tools fieldset { display:grid; grid-template-columns:1fr 1fr; width:100%; gap:6px }
-  .planner-tools select { width:100% }
-  .planner-tools button { padding:10px 5px; font-size:13px }
   .planner-times { grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)) }
   .bulk-row small { width:100%; padding-left:26px }
+}
+
+/* Shared owner actions. The first action is the main task on each page. */
+.management-heading { margin-bottom: 18px; flex-wrap: wrap; min-height: 42px }
+.management-heading h2 { font-size: clamp(22px, 2vw, 30px) }
+.management-heading select { max-width: 55%; min-height: 42px }
+.management-heading .operation-month { display: flex; align-items: center; max-width: 100% }
+.management-heading .operation-month input { border-radius: 10px; min-height: 42px }
+.management-actions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+  gap: 1px; margin-bottom: 16px; container-type: inline-size;
+  border: 1px solid var(--manager-border); border-radius: 14px;
+  overflow: hidden; background: #e7ece9;
+}
+.management-actions > :is(button,a) {
+  display: grid; align-content: center; text-align: center; gap: 4px;
+  min-height: 78px; padding: 12px 5px; border-radius: 0;
+  border: 0; background: white; color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 1.4; cursor: pointer;
+  text-decoration: none; word-break: keep-all;
+}
+.management-actions [data-tone="mint"] { --ink: #106650 }
+.management-actions [data-tone="sky"] { --ink: #375e81 }
+.management-actions [data-tone="lavender"] { --ink: #605382 }
+.management-actions [data-tone="peach"] { --ink: #81552e }
+.management-actions [data-tone="rose"] { --ink: #92415a }
+.management-actions span { display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700 }
+.management-actions small { font-size: 12px; color: #606c69 }
+.management-actions > :first-child span { font-weight: 800 }
+.management-actions > button:disabled { color: #808986; cursor: not-allowed; background: #fafbfa }
+.management-actions > :focus-visible { outline: 3px solid #34866b; outline-offset: -3px }
+.operation-actions button.secondary { background: white; border: 1px solid var(--manager-border); color: var(--manager-green) }
+.operation-actions button.destructive { color: #a33329 }
+@media (hover:hover) {
+  .management-actions > :not(:disabled):hover { background: #f5f8f7; box-shadow: inset 0 -2px var(--ink) }
+}
+@media (max-width:899px) {
+  .management-actions { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .management-actions > :first-child { grid-column: 1 / -1; font-size: 15px }
+  .management-actions > :is(button,a) { min-height: 66px }
+}
+@container (max-width: 345px) or (520px <= width <= 930px) {
+  .management-actions > :not(:first-child) svg { display: none }
+}
+@container (max-width: 930px) {
+  .management-actions > :not(:first-child) { font-size: 13px }
+}
+@container (min-width: 520px) and (max-width: 930px) {
+  .management-actions > :first-child svg { display: none }
+  .management-actions > :first-child { font-size: 13px }
+}
+@container (max-width: 335px) {
+  .management-actions small { font-size: 11px }
+}
+
+.grade-panel summary { font-size: 16px; font-weight: 700; color: var(--manager-green); cursor: pointer }
+.grade-panel .operation-row, .grade-name { overflow-wrap: anywhere }
+.grade-name { margin-left: 8px; color: #375e81; font-size: 13px; font-weight: 600 }
+.grade-hint { align-items: center; color: #52635c; font-size: 13px }
+.grade-form label { min-width: 0 }
+@media (min-width: 900px) {
+  .grade-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end }
 }

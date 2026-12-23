@@ -19,7 +19,7 @@ public class OperationsController {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final String SHIFT_FIELDS = "id, staff_id, work_date, start_time, end_time, break_minutes, wage";
     private static final RowMapper<Employee> EMPLOYEE = (rs, i) ->
-        new Employee(rs.getLong("id"), rs.getString("name"), rs.getInt("wage"));
+        new Employee(rs.getLong("id"), rs.getString("name"), rs.getInt("wage"), rs.getObject("grade_id", Long.class));
     private static final RowMapper<Shift> SHIFT = (rs, i) -> new Shift(
         rs.getLong("id"), rs.getLong("staff_id"), rs.getObject("work_date", LocalDate.class),
         rs.getObject("start_time", LocalTime.class).format(CLOCK), rs.getObject("end_time", LocalTime.class).format(CLOCK),
@@ -33,8 +33,8 @@ public class OperationsController {
         this.db = db;
     }
 
-    record Employee(long id, String name, int wage) {}
-    record EmployeeInput(@NotBlank @Size(max = 30) String name, @NotNull @Positive Integer wage,
+    record Employee(long id, String name, int wage, Long gradeId) {}
+    record EmployeeInput(@NotBlank @Size(max = 30) String name, @Positive Integer wage, @Positive Long gradeId,
                          @Valid InitialShift schedule) {}
     record InitialShift(@NotNull LocalDate date,
         @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
@@ -128,17 +128,63 @@ public class OperationsController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"변경 후 겹치는 근무가 있습니다. 저장하지 않았습니다.");
     }
 
+    record Grade(long id, String name, int wage) {}
+    record GradeInput(@NotBlank @Size(max = 30) String name, @NotNull @Positive Integer wage) {}
+    private static final RowMapper<Grade> GRADE = (rs, i) ->
+        new Grade(rs.getLong("id"), rs.getString("name"), rs.getInt("wage"));
+
+    @GetMapping("/grades")
+    public List<Grade> grades() {
+        return db.query("SELECT id, name, wage FROM pay_grades ORDER BY id", GRADE);
+    }
+
+    @PostMapping("/grades")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Grade createGrade(@Valid @RequestBody GradeInput input) {
+        return saveGrade(null, input);
+    }
+
+    @PutMapping("/grades/{id}")
+    public Grade updateGrade(@PathVariable long id, @Valid @RequestBody GradeInput input) {
+        return saveGrade(id, input);
+    }
+
+    private Grade saveGrade(Long id, GradeInput input) {
+        try {
+            if (id == null) {
+                return db.queryForObject("INSERT INTO pay_grades(name, wage) VALUES (?, ?) RETURNING id, name, wage",
+                    GRADE, input.name().strip(), input.wage());
+            }
+            return required(db.query("UPDATE pay_grades SET name = ?, wage = ? WHERE id = ? RETURNING id, name, wage",
+                GRADE, input.name().strip(), input.wage(), id), "직급을 찾을 수 없습니다.");
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 직급 이름입니다.");
+        }
+    }
+
+    private int employeeWage(EmployeeInput input) {
+        if (input.gradeId() != null) {
+            int standard = required(db.queryForList("SELECT wage FROM pay_grades WHERE id = ? FOR SHARE",
+                Integer.class, input.gradeId()), "직급을 찾을 수 없습니다.");
+            return input.wage() == null ? standard : input.wage();
+        }
+        if (input.wage() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "시급을 입력해 주세요.");
+        }
+        return input.wage();
+    }
+
     @GetMapping("/staff")
     public List<Employee> employees() {
-        return db.query("SELECT id, name, wage FROM employees ORDER BY id", EMPLOYEE);
+        return db.query("SELECT id, name, wage, grade_id FROM employees ORDER BY id", EMPLOYEE);
     }
 
     @PostMapping("/staff")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Employee createEmployee(@Valid @RequestBody EmployeeInput input) {
-        Employee person = db.queryForObject("INSERT INTO employees(name, wage) VALUES (?, ?) RETURNING id, name, wage",
-            EMPLOYEE, input.name().strip(), input.wage());
+        Employee person = db.queryForObject("INSERT INTO employees(name, wage, grade_id) VALUES (?, ?, ?) RETURNING id, name, wage, grade_id",
+            EMPLOYEE, input.name().strip(), employeeWage(input), input.gradeId());
         access.register(person.id(), person.name());
         InitialShift s = input.schedule();
         if (s != null && s.dates() != null) {
@@ -151,8 +197,8 @@ public class OperationsController {
     @PutMapping("/staff/{id}")
     @Transactional
     public Employee updateEmployee(@PathVariable long id, @Valid @RequestBody EmployeeInput input) {
-        Employee person = required(db.query("UPDATE employees SET name = ?, wage = ? WHERE id = ? RETURNING id, name, wage",
-            EMPLOYEE, input.name().strip(), input.wage(), id), "직원을 찾을 수 없습니다.");
+        Employee person = required(db.query("UPDATE employees SET name = ?, wage = ?, grade_id = ? WHERE id = ? RETURNING id, name, wage, grade_id",
+            EMPLOYEE, input.name().strip(), employeeWage(input), input.gradeId(), id), "직원을 찾을 수 없습니다.");
         access.rename(id,person.name());
         return person;
     }
@@ -273,7 +319,7 @@ public class OperationsController {
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PayrollRow personalPayroll(java.security.Principal principal, @RequestParam YearMonth month) {
         Employee person = required(db.query("""
-            SELECT e.id, e.name, e.wage FROM employees e JOIN accounts a ON a.employee_id = e.id
+            SELECT e.id, e.name, e.wage, e.grade_id FROM employees e JOIN accounts a ON a.employee_id = e.id
             WHERE a.username = ? AND a.role = 'EMPLOYEE'
             """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
         return summarize(person, settled(month, person.id()));
@@ -326,7 +372,7 @@ public class OperationsController {
     }
 
     private int currentWage(long id) {
-        return required(db.query("SELECT id, name, wage FROM employees WHERE id = ? FOR UPDATE", EMPLOYEE, id),
+        return required(db.query("SELECT id, name, wage, grade_id FROM employees WHERE id = ? FOR UPDATE", EMPLOYEE, id),
             "직원을 찾을 수 없습니다.").wage();
     }
 

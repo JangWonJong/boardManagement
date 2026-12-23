@@ -1,6 +1,7 @@
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useState, type FormEvent } from 'react'
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ManagementActions } from './ManagementActions'
+import { CalendarDays, CalendarCheck, Copy, ListChecks, CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
 import { PatternEditor, BulkEdit, generate, type Weekly, type Preview } from './Planner'
 import { BatchSchedule } from './BatchSchedule'
 import { Link } from 'react-router-dom'
@@ -16,6 +17,7 @@ export function Schedule() {
   const [message, setMessage] = useState('')
   const year = date.getFullYear()
   const month = date.getMonth()
+  const priorMonth = month || 12
   const days = new Date(year, month + 1, 0).getDate()
   const offset = new Date(year, month, 1).getDay()
   const selected = dateKey(date)
@@ -35,8 +37,8 @@ export function Schedule() {
       const source=previous ? visible : (await api<Weekly[]>('/patterns')).filter(s=>!person || s.staffId===person)
       const next=generate(ym,source,shifts,previous)
       if(next.rows.length) setPreview(next)
-      else setMessage(next.note+' · '+(previous?'복사할 근무가 없습니다.':'추가할 근무가 없습니다. 기본 패턴을 확인해 주세요.'))
-    } catch { setMessage('기본 패턴을 불러오지 못했습니다.') }
+      else setMessage(next.note+' · '+(previous?'복사할 근무가 없습니다.':'추가할 근무가 없습니다. 정기 근무 설정을 확인해 주세요.'))
+    } catch { setMessage('정기 근무를 불러오지 못했습니다.') }
     finally { setFetching(false) }
   }
   function closeMode(text=''){
@@ -91,13 +93,17 @@ export function Schedule() {
     setMessage(error || '근무 일정을 삭제했습니다.')
   }
 
+  const busy = loading || fetching || !staff.length
   return (
     <>
-      <div className="line roster-heading">
+      <div className="line management-heading">
         <h2>근무표</h2>
-        {!batch && !isDemo && <button className="operation-primary" disabled={!staff.length || loading || fetching} onClick={()=>{setPreview({rows:[]});setMessage('')}}>
-          <CalendarPlus size={17}/> 일괄 등록 · 엑셀
-        </button>}
+        {!batch && <select aria-label="직원 필터" value={person} disabled={fetching} onChange={e=>{
+            setPerson(Number(e.target.value));setDraft({...initial,staffId:Number(e.target.value)?e.target.value:''});setMessage('')
+          }}>
+            <option value="0">전체 직원</option>
+            {staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>}
       </div>
       {!batch && <>
         <div className="plan-stats">
@@ -106,20 +112,18 @@ export function Schedule() {
           <div><span>예정 근무시간</span><strong>{hours(monthly.reduce((n,s)=>n+paidMinutes(s),0))}</strong></div>
           <div><span>예상 기본급 · 근무표 기준</span><strong>{money(monthly.reduce((n,s)=>n+shiftPay(s),0))}</strong></div>
         </div>
-        <div className="planner-tools">
-          <select aria-label="직원 필터" value={person} disabled={fetching} onChange={e=>{
-            setPerson(Number(e.target.value));setDraft({...initial,staffId:Number(e.target.value)?e.target.value:''});setMessage('')
-          }}>
-            <option value="0">전체 직원</option>
-            {staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          {!isDemo && <fieldset disabled={loading||fetching||!staff.length}>
-            <button onClick={()=>{setMessage('');setMode('pattern')}}>기본 패턴</button>
-            <button onClick={()=>plan(false)}>{month+1}월 패턴 적용</button>
-            <button onClick={()=>plan(true)}>지난달 복사</button>
-            <button disabled={!monthly.length} onClick={()=>{setMessage('');setMode('bulk')}}>일괄 수정·삭제</button>
-          </fieldset>}
-        </div>
+        {!isDemo && <ManagementActions label="근무표 작성 및 수정" actions={[
+          { title: '근무 등록 · 엑셀 업로드', hint: '여러 날짜 선택 또는 파일 등록', icon: CalendarPlus, tone: 'mint',
+            disabled: busy, onClick: () => { setPreview({ rows: [] }); setMessage('') } },
+          { title: '정기 근무 설정', hint: '매주 일할 요일과 시간', icon: CalendarDays, tone: 'sky',
+            disabled: busy, onClick: () => { setMessage(''); setMode('pattern') } },
+          { title: (month+1)+'월 근무표 만들기', hint: '정기 근무로 미리보기', icon: CalendarCheck, tone: 'lavender',
+            disabled: busy, onClick: () => plan(false) },
+          { title: priorMonth+'월 근무표 복사', hint: (month+1)+'월 같은 요일로 가져오기', icon: Copy, tone: 'peach',
+            disabled: busy, onClick: () => plan(true) },
+          { title: '여러 근무 수정·삭제', hint: '변경할 일정 직접 선택', icon: ListChecks, tone: 'rose',
+            disabled: busy || !monthly.length, onClick: () => { setMessage(''); setMode('bulk') } },
+        ]}/>}
       </>}
       {mode==='pattern' && <PatternEditor person={person} close={closeMode}/>}
       {mode==='bulk' && <BulkEdit rows={monthly} month={ym} close={closeMode}/>}
@@ -175,14 +179,14 @@ export function Schedule() {
                     setMessage('')
                     setPreview({rows:[],copy:shift,note:label(shift)+' · 복사할 날짜를 선택해 목록에 추가하세요.'})
                     window.scrollTo(0,0)
-                  }}>복사</button>}
-                  <button type="button" className="secondary" onClick={() => remove(shift)}>삭제</button>
+                  }}>다른 날로 복사</button>}
+                  <button type="button" className="secondary destructive" onClick={() => remove(shift)}>삭제</button>
                 </div>
               </div>
             ))}
           </section>
           <section className="panel">
-            <h3>{draft.id ? '근무 수정' : '근무 일정 추가'}</h3>
+            <h3>{draft.id ? '근무 수정' : (month+1)+'월 '+date.getDate()+'일 근무 추가'}</h3>
             {staff.length === 0 ? <p><Link to="/staff">직원을 먼저 등록해 주세요.</Link></p> : (
               <form className="operation-form" onSubmit={save}>
                 <label><span id="schedule-staff-label">직원</span><select aria-labelledby="schedule-staff-label" required value={draft.staffId} onChange={event => setDraft({ ...draft, staffId: event.target.value })}>
@@ -195,7 +199,7 @@ export function Schedule() {
                 </div>
                 <Quantity value={draft.breakMinutes} change={v=>setDraft({...draft,breakMinutes:v})}/>
                 <div className="operation-actions">
-                  <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '일정 등록'}</button>
+                  <button className="operation-primary" disabled={loading}>{draft.id ? '변경 내용 저장' : '근무 등록'}</button>
                   {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(initial)}>취소</button>}
                 </div>
                 <small className="muted">퇴근 시각이 출근 시각보다 빠르거나 같으면 다음 날로 계산합니다.</small>

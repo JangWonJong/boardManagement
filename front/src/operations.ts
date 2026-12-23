@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 
-export type Employee = { id: number; name: string; wage: number }
+export type PayGrade = { id: number; name: string; wage: number }
+export type Employee = { id: number; name: string; wage: number; gradeId?: number | null }
 export type Shift = { id: number; staffId: number; date: string; start: string; end: string; breakMinutes: number; wage: number }
 export type PaidShift = Shift & { approvalId?: number | null }
 export type PayrollRow = { person: Employee; entries: PaidShift[]; minutes: number; pay: number }
-type Records = { staff: Employee[]; shifts: Shift[] }
+type Records = { grades: PayGrade[]; staff: Employee[]; shifts: Shift[] }
 
 export const isDemo = import.meta.env.MODE === 'demo'
 let csrf = ''
@@ -30,6 +31,7 @@ function demoRecords(path: string, method: string) {
     })),
     { id: 2, staffId: 2, date: today, start: '18:00', end: '23:00', breakMinutes: 30, wage: 13000 },
   ]
+  if (path === '/grades') return []
   if (path === '/staff') return staff
   if (path === '/shifts') return shifts
   const month = new URLSearchParams(path.split('?')[1]).get('month')
@@ -60,12 +62,14 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
 }
 
 async function loadRecords(): Promise<Records> {
-  const [staff, shifts] = await Promise.all([api<Employee[]>('/staff'), api<Shift[]>('/shifts')])
-  return { staff, shifts }
+  const [staff, shifts, grades] = await Promise.all([
+    api<Employee[]>('/staff'), api<Shift[]>('/shifts'), api<PayGrade[]>('/grades'),
+  ])
+  return { staff, shifts, grades }
 }
 
 export function useOperationsStore() {
-  const [records, setRecords] = useState<Records>({ staff: [], shifts: [] })
+  const [records, setRecords] = useState<Records>({ grades: [], staff: [], shifts: [] })
   const [loading, setLoading] = useState(true)
   const [connectionError, setConnectionError] = useState('')
   const [saving, setSaving] = useState(false)

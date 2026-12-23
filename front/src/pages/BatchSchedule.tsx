@@ -10,22 +10,39 @@ function span(row: Row) {
   const a = Date.parse(row.date+'T'+row.start+':00Z')
   return [a,a+shiftLength(row.start,row.end)*60000]
 }
+function intervalLabel(r:Row) {
+  return r.date+' '+r.start+'–'+(r.end<=r.start?'익일 ':'')+r.end
+}
+function key(r:Row) {
+  return [r.staffId,r.date,r.start,r.end,r.breakMinutes].join('|')
+}
 function problems(rows: Row[], saved: Shift[]) {
   const spans = rows.map(span)
+  const savedKeys = new Set(saved.map(key))
+  const duplicates = new Set<number>()
+  rows.forEach((row,i)=>{
+    const id=key(row)
+    if(savedKeys.has(id)) duplicates.add(i)
+    savedKeys.add(id)
+  })
   const errors: string[] = rows.map(r => r.breakMinutes >= shiftLength(r.start,r.end) ? '휴게시간 확인' : '')
   rows.forEach((r,i) => {
     const [start,end] = spans[i]
-    if (saved.some(s => {
+    const conflict = saved.find(s => {
       if (s.staffId !== r.staffId) return false
       const [a,b] = span(s)
       return a<end && b>start
-    })) errors[i] = '기존 일정과 중복'
+    })
+    if (conflict) errors[i] = '기존 일정과 중복 · '+intervalLabel(conflict)
     for(let j=0;j<i;j++) {
       if (rows[j].staffId === r.staffId && spans[j][0]<end && spans[j][1]>start)
-        errors[j] = errors[i] = '목록 내 시간 중복'
+        {
+          errors[i] = '목록 '+(j+1)+'번과 중복 · '+intervalLabel(rows[j])
+          errors[j] = '목록 '+(i+1)+'번과 중복 · '+intervalLabel(r)
+        }
     }
   })
-  return errors
+  return {errors,duplicates}
 }
 
 export function BatchSchedule({ selected, close, preview, person }: {selected: string; preview:Preview; person:number; close: (date?:string, count?:number)=>void}) {
@@ -35,7 +52,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
   const [message,setMessage] = useState('')
   const [fileStatus,setFileStatus] = useState('')
   const [busy,setBusy] = useState(false)
-  const errors = problems(rows,shifts)
+  const {errors,duplicates} = problems(rows,shifts)
   const invalid = errors.filter(Boolean).length
   const wages = new Map(staff.map(s=>[s.id,s.wage]))
   const estimate = rows.reduce((total,r,i)=>errors[i]?total:total+Math.round((shiftLength(r.start,r.end)-r.breakMinutes)*(wages.get(r.staffId)??0)/60),0)
@@ -45,7 +62,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
     setRows([...rows,...next])
     setMessage('')
     if (manual) setDates([])
-    setFileStatus(manual ? '' : next.length+'건을 목록에 추가했습니다. 아래 목록을 확인하고 일괄 등록을 눌러 주세요.')
+    setFileStatus(manual ? '' : next.length+'건을 목록에 추가했습니다. 목록을 확인한 뒤 ‘근무표에 등록’을 눌러 주세요.')
   }
   function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -79,12 +96,12 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
     else close(rows.map(r=>r.date).sort()[0],rows.length)
   }
   return <section className="panel batch">
-    <div className="line"><h3>근무 일괄 등록</h3>
+    <div className="line"><h3>{preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜 등록 · 엑셀'}</h3>
       <button className="secondary" disabled={locked} onClick={()=>{if((!rows.length && !dates.length) || confirm('작성한 목록을 저장하지 않고 닫을까요?')) close()}}>닫기</button>
     </div>
     {preview.note && <p className="roster-status">{preview.note}</p>}
     <div className="excel-tools">
-      <button className="secondary" disabled={locked} onClick={()=>excel()}><Download size={16}/> 양식 다운로드</button>
+      <button className="secondary" disabled={locked} onClick={()=>excel()}><Download size={16}/> 엑셀 양식 받기</button>
       <label><FileSpreadsheet size={17}/> 엑셀 불러오기<input type="file" accept=".xlsx" disabled={locked} onChange={e=>{
         const file=e.target.files?.[0];e.target.value='';if(file) void excel(file)
       }}/></label>
@@ -98,16 +115,21 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
         <FormTimes start={preview.copy?.start ?? '18:00'} end={preview.copy?.end ?? '23:00'}/>
         <FormBreak minutes={preview.copy?.breakMinutes ?? 0}/>
         <small>퇴근이 출근보다 이르거나 같으면 다음 날 퇴근으로 계산합니다.</small>
-        <button className="secondary" disabled={locked || !dates.length}>선택한 {dates.length}일 목록에 추가</button>
+        <button className="secondary" disabled={locked || !dates.length}>{dates.length ? '선택한 '+dates.length+'일을 목록에 추가' : '날짜를 선택해 주세요'}</button>
       </form>
       <div className="batch-review">
         <h3>등록 전 확인 · {rows.length}건</h3>
         <p className="review-cost">{invalid?'오류 제외 ':''}추가 예상 기본급 <strong>{money(estimate)}</strong></p>
-        <p className="muted">직원별로 날짜와 시간을 선택하거나 엑셀을 불러온 뒤 한 번에 저장하세요. 최대 300건</p>
+        <p className="muted">아직 저장되지 않았습니다. 제외할 근무는 ×로 빼고 한 번에 등록하세요. 최대 300건</p>
+        {duplicates.size>0 && <button className="secondary" type="button" disabled={locked} onClick={()=>{
+          setRows(rows.filter((_,i)=>!duplicates.has(i)))
+          setFileStatus('동일한 일정 '+duplicates.size+'건을 작성 목록에서 제외했습니다. 저장된 근무는 유지됩니다.')
+          setMessage('')
+        }}>동일한 일정 {duplicates.size}건 제외</button>}
         <div className="batch-items">
           {!rows.length && <p className="empty">아직 목록에 추가한 근무가 없습니다.</p>}
           {rows.map((r,i)=><div className="batch-row" key={i}>
-            <div><strong>{staff.find(s=>s.id===r.staffId)?.name}</strong> · {r.date}
+            <div>{i+1}. <strong>{staff.find(s=>s.id===r.staffId)?.name}</strong> · {r.date}
             <small>{r.line && '엑셀 '+r.line+'행 · '}{r.start}–{r.end<=r.start?'익일 ':''}{r.end} · 휴게 {r.breakMinutes}분</small>
             {errors[i] && <small className="roster-error">{errors[i]}</small>}</div>
             <button className="secondary" disabled={locked} aria-label={(i+1)+'번째 일정 제외'} onClick={()=>{setRows(rows.filter((_,j)=>j!==i));setMessage('');setFileStatus('')}}><X size={15}/></button>
@@ -115,7 +137,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
         </div>
         <p role="status" className="roster-error">{message || (rows.length>300 ? '300건 이하로 줄여 주세요.' : invalid ? invalid+'건의 일정을 확인해 주세요.' : dates.length && rows.length ? '선택한 날짜를 목록에 추가하거나 선택을 해제해 주세요.' : '')}</p>
         <button className="operation-primary" disabled={locked || rows.length>300 || !rows.length || !!invalid || !!dates.length} onClick={save}>
-          {locked?'처리 중…':rows.length+'건 일괄 등록'}
+          {locked?'처리 중…':rows.length ? '근무표에 등록 ('+rows.length+'건)' : '근무표에 등록'}
         </button>
       </div>
     </div>

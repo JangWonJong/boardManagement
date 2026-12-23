@@ -120,3 +120,11 @@ Flyway V6는 weekly_patterns 테이블을 추가한다. 요일은 일요일 0부
 - GET /api/v1/patterns 로 사장님이 전체 패턴을 조회한다.
 - PUT /api/v1/patterns/{id} 로 직원 한 명의 days 목록을 교체한다. 빈 배열이면 패턴을 제거한다. 자정을 넘는 근무는 다음 요일의 출근과 겹치지 않아야 한다.
 - POST /api/v1/shifts/selection 에 조회 시점의 rows와 action(UPDATE 또는 DELETE)을 전달한다. UPDATE에는 start, end, breakMinutes가 필요하다. 최대 300건이며 직원과 근무를 ID 순으로 잠근 뒤 조회 당시 값과 비교한다. 중복, 변경된 행, 승인·신청 이력 보호 조건 위반 시 모두 롤백한다.
+
+## V7 직급별 기본 시급
+
+Flyway V7은 pay_grades 테이블과 employees.grade_id 외래 키를 추가한다. 기존 직원의 직급은 미지정이며 시급과 근무 기록은 유지된다. 새 프론트엔드는 직급 목록을 조회하므로 서버를 먼저 배포한다.
+
+- 사장 계정으로 GET /api/v1/grades에서 목록을 조회한다. POST /api/v1/grades와 PUT /api/v1/grades/{id}에는 name과 wage를 보낸다. 직급 이름은 1~30자이고 시급은 양의 정수다.
+- 직원 등록·수정 시 gradeId와 wage를 함께 보내면 개인별 wage가 우선한다. gradeId만 보내면 직급 기본 시급을 사용한다. 직급을 지정하지 않을 때는 wage가 필요하다.
+- 직급의 기본 시급을 바꿔도 직원별 시급은 유지한다. 직원 수정에서 기본 시급 적용을 누르고 저장하면 이후 새로 등록하는 근무부터 적용한다. 이미 등록된 근무는 예정일이 미래여도 등록 당시 시급으로 계산한다.

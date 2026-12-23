@@ -34,6 +34,7 @@ export function TimeSwitch(mode: Mode) {
 }
 
 function parseTime(raw:string) {
+  if (raw==='0' || raw==='00') return '00:00'
   const match = raw.match(/^([01]?\d|2[0-3]):?([0-5]\d)$/)
   return match ? match[1].padStart(2,'0') + ':' + match[2] : ''
 }
@@ -46,7 +47,7 @@ function Clock({label,direct,value,onChange,name}:ClockProps) {
   const raw = typed !== undefined && parseTime(typed) === value ? typed : value
   return <label>{label}
     {direct ? <input type="text" inputMode="numeric" autoComplete="off" placeholder="시:분" required
-      value={raw} maxLength={5} pattern="([01]?[0-9]|2[0-3]):?[0-5][0-9]" title="시간을 0930 또는 09:30 형식으로 입력하세요."
+      value={raw} maxLength={5} pattern="0{1,2}|([01]?[0-9]|2[0-3]):?[0-5][0-9]" title="시간을 0930 또는 09:30 형식으로 입력하세요."
       onFocus={e=>e.currentTarget.select()}
       onChange={e=>{setTyped(e.target.value);onChange(parseTime(e.target.value))}}
       onBlur={()=>{if(value) setTyped(undefined)}}/>

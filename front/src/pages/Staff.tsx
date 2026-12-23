@@ -1,22 +1,34 @@
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { PayGrades } from './PayGrades'
 import { MonthDays } from './MonthDays'
-import { Link } from 'react-router-dom'
+import { CalendarDays, Coins, UserPlus } from 'lucide-react'
+import { ManagementActions } from './ManagementActions'
 import { dateKey, isDemo, money, shiftLength, useOperations, type Employee } from '../operations'
 
+const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0 }
 const firstShift = () => ({ dates: [] as string[], start: '17:00', end: '23:00', breakMinutes: '0' })
 
 export function Staff() {
   const modeTime = useDirect('time')
   const [schedule, setSchedule] = useState<ReturnType<typeof firstShift>>()
-  const { staff, shifts, mutate, loading } = useOperations()
-  const [draft, setDraft] = useState({ id: 0, name: '', wage: '' })
+  const { staff, shifts, grades, mutate, loading } = useOperations()
+  const [draft, setDraft] = useState(emptyStaff)
   const [message, setMessage] = useState('')
+
+  const selectedGrade = grades.find(g => g.id === draft.gradeId)
+  const nameInput = useRef<HTMLInputElement>(null)
+
+  function focusForm() {
+    nameInput.current?.focus({ preventScroll: true })
+    nameInput.current?.scrollIntoView({ block: 'center' })
+  }
 
   function edit(person: Employee) {
     setMessage('')
     setSchedule(undefined)
-    setDraft({ ...person, wage: String(person.wage) })
+    setDraft({ ...person, gradeId: person.gradeId ?? 0, wage: String(person.wage) })
+    focusForm()
   }
 
   async function save(event: FormEvent) {
@@ -37,42 +49,76 @@ export function Staff() {
     }
     const initial = schedule && { ...schedule, date:schedule.dates[0], breakMinutes: Number(schedule.breakMinutes) }
     setMessage('저장 중…')
-    const error = await mutate(draft.id ? '/staff/' + draft.id : '/staff', draft.id ? 'PUT' : 'POST', { name, wage, schedule: initial })
+    const error = await mutate(draft.id ? '/staff/' + draft.id : '/staff', draft.id ? 'PUT' : 'POST', { name, wage, gradeId: draft.gradeId || null, schedule: initial })
     setMessage(error || (schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.'))
     if (!error) setSchedule(undefined)
-    if (!error) setDraft({ id: 0, name: '', wage: '' })
+    if (!error) setDraft(emptyStaff)
   }
 
   async function remove(person: Employee) {
     if (!window.confirm(person.name + ' 직원을 삭제할까요?')) return
     setMessage('저장 중…')
     const error = await mutate('/staff/' + person.id, 'DELETE')
-    if (!error && draft.id === person.id) setDraft({ id: 0, name: '', wage: '' })
+    if (!error && draft.id === person.id) setDraft(emptyStaff)
     setMessage(error || '직원을 삭제했습니다.')
   }
 
   return (
     <>
-      <h2>직원 관리</h2>
+      <div className="line management-heading"><h2>직원 관리</h2></div>
+      <ManagementActions label="직원 관리 작업" actions={[
+        { title: '새 직원 등록', hint: isDemo ? '이름과 시급 입력' : '이름·시급과 첫 근무 입력', icon: UserPlus, tone: 'mint',
+          disabled: loading, onClick: () => {
+            if (draft.id) {
+              if (!window.confirm('직원 정보 수정을 취소하고 새 직원을 등록할까요?')) return
+              setDraft(emptyStaff)
+            }
+            setMessage('')
+            focusForm()
+          } },
+        { title: '근무표 보기', hint: '직원별 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
+        { title: '급여 확인', hint: '월별 예상 급여 보기', icon: Coins, tone: 'lavender', to: '/pay' },
+      ]}/>
       <section className="panel">
-        <div className="line"><h3>직원 목록 · {staff.length}명</h3><Link className="secondary" to="/schedule">근무표 보기</Link></div>
+        <h3>직원 목록 · {staff.length}명</h3>
         {staff.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
         {staff.map(person => (
           <div className="operation-row" key={person.id}>
-            <div><strong>{person.name}</strong><small>시급 {money(person.wage)} · 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
+            <div><strong>{person.name}</strong>
+              {person.gradeId && <span className="grade-name">{grades.find(g => g.id === person.gradeId)?.name}</span>}
+              <small>시급 {money(person.wage)} · 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
             <div className="operation-actions">
               <button type="button" className="secondary" onClick={() => edit(person)}>수정</button>
-              <button type="button" className="secondary" onClick={() => remove(person)}>삭제</button>
+              <button type="button" className="secondary destructive" onClick={() => remove(person)}>삭제</button>
             </div>
           </div>
         ))}
       </section>
+      {!isDemo && <PayGrades />}
       <section className="panel">
         <h3>{draft.id ? '직원 정보 수정' : '직원 등록'}</h3>
         {!draft.id && !isDemo && <p className="muted">이름이 로그인 아이디가 됩니다. 공통 초기 비밀번호는 첫 로그인 후 변경하도록 안내해 주세요.</p>}
         <form className="operation-form" onSubmit={save}>
-          <label>직원 이름 · 로그인 아이디<input required maxLength={30} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+          <label>직원 이름 · 로그인 아이디<input ref={nameInput} required maxLength={30} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+          {!isDemo && <label>직급
+            <select value={draft.gradeId} onChange={event => {
+              const grade = grades.find(g => g.id === Number(event.target.value))
+              setDraft({ ...draft, gradeId: grade?.id ?? 0, wage: grade ? String(grade.wage) : draft.wage })
+            }}>
+              <option value="0">직급 미지정 · 시급 직접 입력</option>
+              {grades.map(g => <option key={g.id} value={g.id}>{g.name} · {money(g.wage)}</option>)}
+            </select>
+          </label>}
           <Quantity value={draft.wage} wages={staff.map(s=>s.wage)} change={wage=>setDraft({...draft,wage})}/>
+          {selectedGrade && <div className="grade-hint operation-actions">
+            {Number(draft.wage) === selectedGrade.wage
+              ? '직급 기본 시급입니다. 직원별로 금액을 바꿀 수 있습니다.'
+              : <>
+                <span>직급 기본 시급은 {money(selectedGrade.wage)}입니다.</span>
+                <button type="button" className="secondary" onClick={() => setDraft({ ...draft, wage: String(selectedGrade.wage) })}>기본 시급 적용</button>
+              </>}
+          </div>}
+          {!!draft.id && <small className="muted">변경한 시급은 새로 등록하는 근무부터 적용됩니다.</small>}
           {!draft.id && !isDemo && <div className="initial-shift">
             <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => setSchedule(e.target.checked ? firstShift() : undefined)} />근무 일정도 함께 등록</label>
             {schedule && <>
@@ -87,7 +133,7 @@ export function Staff() {
           </div>}
           <div className="operation-actions">
             <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '직원 등록'}</button>
-            {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft({ id: 0, name: '', wage: '' })}>취소</button>}
+            {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(emptyStaff)}>취소</button>}
           </div>
         </form>
         <p className="muted" role="status">{message}</p>

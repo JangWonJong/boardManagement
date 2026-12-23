@@ -36,8 +36,11 @@ export function generate(month:string, source:Weekly[] | Shift[], saved:Shift[],
       }
     }
   }
-  const note = month+' · '+(previous?'지난달과 같은 순서의 요일로 복사':'기본 패턴 적용')+
-    ' · 기존 동일 일정 '+existing+'건 제외'+(missing?' · 이번 달에 없는 요일 '+missing+'건 제외':'')
+  const note = (previous
+    ? Number(prior.slice(5))+'월 근무를 '+m+'월의 같은 순서의 요일로 복사합니다. 예를 들어 첫째 월요일은 첫째 월요일로 옮깁니다.'
+    : '매주 일하는 요일과 시간으로 '+m+'월 근무표를 미리 봅니다.') +
+    (existing?' 이미 등록된 근무 '+existing+'건 제외.':'') +
+    (missing?' '+m+'월에 없는 다섯째 요일 '+missing+'건 제외.':'')
   return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)),note}
 }
 
@@ -53,25 +56,25 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
     let active=true
     api<Weekly[]>('/patterns').then(all=>{
       if(active) {setDays(all.filter(d=>d.staffId===id));setPending(false)}
-    }).catch(()=>{if(active)setError('기본 패턴을 읽지 못했습니다. 다시 열어 주세요.')})
+    }).catch(()=>{if(active)setError('정기 근무를 불러오지 못했습니다. 다시 열어 주세요.')})
     return ()=>{active=false}
   },[id])
   const change=(next:Weekly[])=>{setDays(next);setDirty(true);setError('')}
-  const discard=()=>!dirty || confirm('저장하지 않은 패턴을 버릴까요?')
+  const discard=()=>!dirty || confirm('변경한 요일과 시간을 저장하지 않고 나갈까요?')
   async function save(e:FormEvent){
     e.preventDefault()
     if(pending || !dirty) return
     if(days.some(d=>shiftLength(d.start,d.end)<=d.breakMinutes)) return setError('휴게시간은 근무시간보다 짧아야 합니다.')
-    if(!days.length && !confirm('이 직원의 기본 패턴을 지울까요? 기존 일정은 유지됩니다.')) return
+    if(!days.length && !confirm('이 직원의 정기 근무 설정을 지울까요? 기존 일정은 유지됩니다.')) return
     setPending(true)
     try{
       await api('/patterns/'+id,'PUT',{days:days.map(({weekday,start,end,breakMinutes})=>({weekday,start,end,breakMinutes}))})
-      close('기본 패턴을 저장했습니다. 원하는 달에서 패턴 적용을 눌러 일정을 추가하세요.')
+      close(days.length ? '정기 근무를 저장했습니다. 원하는 달로 이동해 ‘근무표 만들기’를 누르면 등록 전에 일정을 확인할 수 있습니다.' : '정기 근무 설정을 지웠습니다. 기존 일정은 유지됩니다.')
     }catch(err){setError(err instanceof Error?err.message:'저장 실패');setPending(false)}
   }
   return <section className="panel planner">
-    <div className="line"><h3>기본 근무 패턴</h3><button className="secondary" disabled={pending&&dirty} onClick={()=>{if(discard())close()}}>닫기</button></div>
-    <p className="muted">매주 일하는 요일과 시간을 정해 두세요. 기존 근무 일정은 바뀌지 않습니다.</p>
+    <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty} onClick={()=>{if(discard())close()}}>닫기</button></div>
+    <p className="muted">직원별로 매주 일할 요일과 시간을 정해 두세요. 저장 후 ‘근무표 만들기’에서 달력에 추가할 수 있습니다.</p>
     <form className="operation-form" onSubmit={save}>
       <label>직원<select value={id} disabled={pending} onChange={e=>{
         if(!discard()) return
@@ -93,7 +96,7 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
       })}
       <small>새로 선택한 요일은 직전에 선택한 요일의 시간을 가져옵니다. 퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
       {error && <p role="alert">{error}</p>}
-      <button disabled={pending||!dirty} className="operation-primary">주 {days.length}일 패턴 저장</button>
+      <button disabled={pending||!dirty} className="operation-primary">{days.length ? '주 '+days.length+'일 정기 근무 저장' : '정기 근무 설정 삭제'}</button>
     </form>
   </section>
 }
@@ -117,7 +120,7 @@ export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(me
     else close(chosen.length+'건 '+verb+' 완료')
   }
   return <section className="panel planner">
-    <div className="line"><h3>{month} · 일괄 관리</h3><button className="secondary" disabled={loading} onClick={()=>close()}>닫기</button></div>
+    <div className="line"><h3>{Number(month.slice(5))}월 근무 수정·삭제</h3><button className="secondary" disabled={loading} onClick={()=>close()}>닫기</button></div>
     <p className="muted">현재 필터에 해당하는 일정만 표시합니다. 변경 신청이 대기 중이거나 승인된 근무는 수정할 수 없고, 신청 이력이 있는 근무는 삭제할 수 없습니다.</p>
     <label className="bulk-row"><input type="checkbox" checked={chosen.length===rows.length} onChange={e=>select(e.target.checked?rows.map(r=>r.id):[])}/>전체 선택 · {chosen.length}/{rows.length}건</label>
     <div className="batch-items">{rows.map(r=><label className="bulk-row" key={r.id}>
@@ -136,8 +139,8 @@ export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(me
       {error && <p role="alert">{error}</p>}
       {chosen.length>300 && <p role="alert">한 번에 300건까지 선택해 주세요.</p>}
       <div className="operation-actions">
-        <button className="operation-primary" disabled={loading||!chosen.length||invalid||chosen.length>300}>선택 시간 변경</button>
-        <button type="button" className="secondary danger" disabled={loading||!chosen.length||chosen.length>300} onClick={()=>submit('DELETE')}>선택 삭제</button>
+        <button className="operation-primary" disabled={loading||!chosen.length||invalid||chosen.length>300}>{chosen.length ? '선택한 '+chosen.length+'건 시간 변경' : '근무시간 변경'}</button>
+        <button type="button" className="secondary danger" disabled={loading||!chosen.length||chosen.length>300} onClick={()=>submit('DELETE')}>{chosen.length ? '선택한 '+chosen.length+'건 삭제' : '근무 삭제'}</button>
       </div>
     </form>
   </section>

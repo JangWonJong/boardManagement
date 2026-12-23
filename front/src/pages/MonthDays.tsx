@@ -62,8 +62,8 @@ export function MonthDays({ dates, onChange, initial }: {
     </div></>}
     <div className="line">
       <strong>총 {dates.length}일 선택</strong>
-      <button type="button" onClick={() => {reset();toggle(days)}}>이 달 전체</button>
-      <button type="button" onClick={() => {reset();onChange([])}}>선택 해제</button>
+      <button type="button" onClick={() => {reset();toggle(days)}}>{days.every(d=>selected.has(dateKey(d))) ? '이 달 선택 해제' : '이 달 전체 선택'}</button>
+      <button type="button" onClick={() => {reset();onChange([])}}>모든 달 선택 해제</button>
     </div>
     {dates.some(d => !d.startsWith(month)) && <small>다른 달에서 선택한 날짜도 포함됩니다.</small>}
   </div>

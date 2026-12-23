@@ -28,7 +28,9 @@ function time(v: ExcelJS.CellValue) {
   if (v instanceof Date) return v.getUTCSeconds() ? '' : v.toISOString().slice(11,16)
   if (typeof v === 'number' && v >= 0 && v < 1 && Math.abs(Math.round(v*1440)-v*1440)<0.00001)
     return new Date(Math.round(v*1440)*60000).toISOString().slice(11,16)
-  return String(v ?? '').trim().replace(/^(\d):/,'0$1:')
+  const text = String(v ?? '').trim()
+  if (/^0{1,4}$/.test(text)) return '00:00'
+  return text.replace(/^(\d{1,2}:\d{2}):00$/, '$1').replace(/^(\d):/,'0$1:')
 }
 
 export async function parseExcel(file: File, staff: Employee[]) {

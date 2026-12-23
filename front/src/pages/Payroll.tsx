@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { CalendarDays, Download, DatabaseBackup } from 'lucide-react'
+import { ManagementActions } from './ManagementActions'
 import { api, dateKey, hours, money, paidMinutes, shiftPay, useOperations, type PayrollRow } from '../operations'
 
 function download(content: string, type: string, name: string) {
@@ -14,7 +15,7 @@ function download(content: string, type: string, name: string) {
 }
 
 export function Payroll() {
-  const { staff, shifts } = useOperations()
+  const { staff, shifts, grades, loading, connectionError } = useOperations()
   const [month, setMonth] = useState(() => dateKey(new Date()).slice(0, 7))
   const [result, setResult] = useState<{ month: string; rows: PayrollRow[] }>()
   const [error, setError] = useState('')
@@ -44,15 +45,26 @@ export function Payroll() {
 
   return (
     <>
-      <h2>급여 관리</h2>
-      <div className="line">
+      <div className="line management-heading">
+        <h2>급여 관리</h2>
         <label className="operation-month">집계 월<input type="month" required value={month} onChange={event => { if (event.target.value) setMonth(event.target.value) }} /></label>
-        <Link to="/schedule" className="secondary">근무표 보기</Link>
       </div>
-      <div className="summary">
-        <div className="muted">예상 인건비 합계 · 근무 {totals.reduce((sum, row) => sum + row.entries.length, 0)}건</div>
-        <strong>{ready ? money(totals.reduce((sum, item) => sum + item.pay, 0)) : error || '집계 불러오는 중…'}</strong>
+      <div className="plan-stats">
+        <div><span>근무 직원</span><strong>{ready ? totals.filter(row => row.entries.length).length+'명' : '–'}</strong></div>
+        <div><span>근무 횟수</span><strong>{ready ? totals.reduce((n, row) => n + row.entries.length, 0)+'회' : '–'}</strong></div>
+        <div><span>유급 근무시간</span><strong>{ready ? hours(totals.reduce((n, row) => n + row.minutes, 0)) : '–'}</strong></div>
+        <div><span>예상 인건비 합계</span><strong>{ready ? money(totals.reduce((n, row) => n + row.pay, 0)) : error || '집계 불러오는 중…'}</strong></div>
       </div>
+      <ManagementActions label="급여 관리 작업" actions={[
+        { title: '급여표 다운로드', hint: Number(month.slice(5))+'월 직원별 급여 · CSV', icon: Download, tone: 'mint',
+          disabled: !ready, onClick: exportCsv },
+        { title: '근무표 보기', hint: '근무 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
+        { title: '직원·근무 백업', hint: '전체 기간 · JSON', icon: DatabaseBackup, tone: 'peach',
+          disabled: loading || !!connectionError, onClick: () => download(
+            JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), staff, shifts, grades }, null, 2),
+            'application/json', '카페관리_백업_' + dateKey(new Date()) + '.json',
+          ) },
+      ]}/>
       <section className="panel">
         <h3>직원별 예상 급여</h3>
         {ready && totals.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
@@ -69,16 +81,6 @@ export function Payroll() {
           </details>
         ))}
         <p className="muted">기본 예상 급여입니다. 수당과 공제는 집계 범위에서 제외됩니다.</p>
-      </section>
-      <section className="panel">
-        <h3>내보내기 · 백업</h3>
-        <div className="operation-actions operation-export">
-          <button type="button" className="secondary" disabled={!ready} onClick={exportCsv}>선택 월 CSV</button>
-          <button type="button" className="secondary" onClick={() => download(
-            JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), staff, shifts }, null, 2),
-            'application/json', '카페관리_백업_' + dateKey(new Date()) + '.json',
-          )}>전체 기록 JSON</button>
-        </div>
       </section>
     </>
   )
