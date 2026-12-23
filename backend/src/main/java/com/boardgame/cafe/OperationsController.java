@@ -39,7 +39,9 @@ public class OperationsController {
     record InitialShift(@NotNull LocalDate date,
         @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
         @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String end,
-        @NotNull @Min(0) @Max(1439) Integer breakMinutes, boolean repeat) {}
+        @NotNull @Min(0) @Max(1439) Integer breakMinutes, boolean repeat,
+        @Size(min=1,max=300) List<@NotNull LocalDate> dates) {}
+    record Batch(@NotEmpty @Size(max=300) List<@NotNull @Valid ShiftInput> rows) {}
     record Shift(long id, long staffId, LocalDate date, String start, String end, int breakMinutes, int wage) {}
     record ShiftInput(
         @NotNull @Positive Long staffId, @NotNull LocalDate date,
@@ -51,6 +53,80 @@ public class OperationsController {
     record PaidShift(long id, long staffId, LocalDate date, String start, String end, int breakMinutes,
                      int wage, Long approvalId, int minutes, long pay) {}
     record PayrollRow(Employee person, List<PaidShift> entries, long minutes, long pay) {}
+
+    private static final String TIME = "(?:[01][0-9]|2[0-3]):[0-5][0-9]";
+    record PatternDay(@NotNull @Min(0) @Max(6) Integer weekday,
+                      @NotNull @Pattern(regexp=TIME) String start,
+                      @NotNull @Pattern(regexp=TIME) String end,
+                      @NotNull @Min(0) @Max(1439) Integer breakMinutes) {}
+    record PatternInput(@NotNull @Size(max=7) List<@NotNull @Valid PatternDay> days) {}
+    record Weekly(long staffId, int weekday, String start, String end, int breakMinutes) {}
+
+    @GetMapping("/patterns")
+    public List<Weekly> patterns() {
+        return db.query("SELECT * FROM weekly_patterns ORDER BY staff_id, weekday", (r,i) ->
+            new Weekly(r.getLong("staff_id"),r.getInt("weekday"),r.getObject("start_time",LocalTime.class).format(CLOCK),
+                r.getObject("end_time",LocalTime.class).format(CLOCK),r.getInt("break_minutes")));
+    }
+
+    @PutMapping("/patterns/{id}")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void replacePattern(@PathVariable long id, @Valid @RequestBody PatternInput input) {
+        currentWage(id);
+        var days = new TreeMap<Integer,PatternDay>();
+        for (var day : input.days()) {
+            if (days.put(day.weekday(),day)!=null || day.breakMinutes()>=duration(day.start(),day.end()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"요일 중복과 휴게시간을 확인해 주세요.");
+        }
+        for (var day : days.values()) {
+            var next = days.get((day.weekday()+1)%7);
+            if (next!=null && day.end().compareTo(day.start())<=0 && day.end().compareTo(next.start())>0)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"다음 날 근무와 시간이 겹칩니다.");
+        }
+        db.update("DELETE FROM weekly_patterns WHERE staff_id=?",id);
+        for (var d : days.values()) {
+            db.update("INSERT INTO weekly_patterns(staff_id,weekday,start_time,end_time,break_minutes) VALUES (?,?,?,?,?)",
+                id,d.weekday(),LocalTime.parse(d.start()),LocalTime.parse(d.end()),d.breakMinutes());
+        }
+    }
+
+    enum Action { UPDATE, DELETE }
+    record Selection(@NotEmpty @Size(max=300) List<@NotNull Shift> rows, @NotNull Action action,
+                     @Pattern(regexp=TIME) String start, @Pattern(regexp=TIME) String end,
+                     @Min(0) @Max(1439) Integer breakMinutes) {}
+
+    @PostMapping("/shifts/selection")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void applySelection(@Valid @RequestBody Selection input) {
+        var rows = input.rows();
+        var ids = rows.stream().map(Shift::id).toArray();
+        String marks = String.join(",",Collections.nCopies(ids.length,"?"));
+        String selected = "SELECT staff_id FROM shifts WHERE id IN ("+marks+")";
+        db.queryForList("SELECT id FROM employees WHERE id IN ("+selected+") ORDER BY id FOR UPDATE",Long.class,ids);
+        var current = db.query("SELECT "+SHIFT_FIELDS+" FROM shifts WHERE id IN ("+marks+") ORDER BY id FOR UPDATE", SHIFT, ids);
+        if (!current.equals(rows.stream().sorted(Comparator.comparingLong(Shift::id)).toList()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"일정이 변경되었습니다. 새로고침 후 다시 선택해 주세요.");
+        if (input.action()==Action.DELETE) {
+            db.update("DELETE FROM shifts WHERE id IN ("+marks+")",ids);
+            return;
+        }
+        if (input.start()==null || input.end()==null || input.breakMinutes()==null ||
+            input.breakMinutes()>=duration(input.start(),input.end()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"근무시간과 휴게시간을 확인해 주세요.");
+        var args = new ArrayList<Object>(List.of(LocalTime.parse(input.start()),LocalTime.parse(input.end()),input.breakMinutes()));
+        Collections.addAll(args,ids);
+        db.update("UPDATE shifts SET start_time=?,end_time=?,break_minutes=? WHERE id IN ("+marks+")",args.toArray());
+        // Check the final set together, including neighbouring overnight shifts. A conflict rolls back every update.
+        if (Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM effective_work a JOIN effective_work b
+              ON a.staff_id=b.staff_id AND a.shift_id<>b.shift_id
+             AND a.actual_start<b.actual_end AND a.actual_end>b.actual_start
+             WHERE a.shift_id IN (
+            """ + marks + "))", Boolean.class,ids)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"변경 후 겹치는 근무가 있습니다. 저장하지 않았습니다.");
+    }
 
     @GetMapping("/staff")
     public List<Employee> employees() {
@@ -65,7 +141,10 @@ public class OperationsController {
             EMPLOYEE, input.name().strip(), input.wage());
         access.register(person.id(), person.name());
         InitialShift s = input.schedule();
-        if (s != null) createShifts(new ShiftInput(person.id(), s.date(), s.start(), s.end(), s.breakMinutes(), s.repeat()));
+        if (s != null && s.dates() != null) {
+            createBatch(new Batch(s.dates().stream().map(day ->
+                new ShiftInput(person.id(), day, s.start(), s.end(), s.breakMinutes(), false)).toList()));
+        } else if (s != null) createShifts(new ShiftInput(person.id(), s.date(), s.start(), s.end(), s.breakMinutes(), s.repeat()));
         return person;
     }
 
@@ -119,6 +198,50 @@ public class OperationsController {
                 LocalTime.parse(input.end()), input.breakMinutes(), wage));
         }
         return result;
+    }
+
+    @PostMapping("/shifts/batch")
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<Shift> createBatch(@Valid @RequestBody Batch input) {
+        var rows = input.rows();
+        var ids = new TreeSet<Long>();
+        var args = new ArrayList<Object>();
+        for (var row : rows) {
+            if (row.repeat()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "반복 일정은 날짜별로 입력해 주세요.");
+            validateBreak(row);
+            ids.add(row.staffId());
+            args.addAll(List.of(row.staffId(), row.date(), LocalTime.parse(row.start()),
+                LocalTime.parse(row.end()), row.breakMinutes()));
+        }
+        // Lock in the same order as single edits, then check the latest approved intervals.
+        String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+        var locked = db.queryForList("SELECT id FROM employees WHERE id IN (" + marks + ") ORDER BY id FOR UPDATE",
+            Long.class, ids.toArray());
+        if (locked.size() != ids.size())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "직원 목록이 변경되었습니다. 다시 확인해 주세요.");
+        String values = String.join(",", Collections.nCopies(rows.size(), "(?::bigint,?::date,?::time,?::time,?::int)"));
+        String incoming = "WITH incoming(staff_id,d,start_at,end_at,rest) AS (VALUES " + values + ") ";
+        var conflict = db.queryForList(incoming + """
+            , spans AS (
+                SELECT staff_id, d+start_at AS a, d+end_at+
+                    CASE WHEN end_at<=start_at THEN interval '1 day' ELSE interval '0' END AS b FROM incoming
+            ), checked AS (
+                SELECT *, lag(b) OVER (PARTITION BY staff_id ORDER BY a,b) AS previous_end FROM spans
+            )
+            SELECT e.name || ' · ' || to_char(s.a,'YYYY-MM-DD HH24:MI') FROM checked s
+            JOIN employees e ON e.id=s.staff_id
+            WHERE previous_end > a OR EXISTS (
+                SELECT 1 FROM effective_work w WHERE w.staff_id=s.staff_id AND w.actual_start<s.b AND w.actual_end>s.a
+            ) ORDER BY a LIMIT 1
+            """,String.class,args.toArray());
+        if (!conflict.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,
+            conflict.get(0) + " 근무 시간이 겹칩니다. 일괄 등록된 일정은 없습니다.");
+        return db.query(incoming + """
+            INSERT INTO shifts(staff_id, work_date, start_time, end_time, break_minutes, wage)
+            SELECT staff_id,d,start_at,end_at,rest,e.wage FROM incoming JOIN employees e ON e.id=staff_id
+            RETURNING
+            """ + SHIFT_FIELDS, SHIFT, args.toArray());
     }
 
     @PutMapping("/shifts/{id}")

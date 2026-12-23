@@ -1,0 +1,144 @@
+import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, dateKey, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
+import { weekdays } from './MonthDays'
+
+type Times = Pick<Shift,'start'|'end'|'breakMinutes'>
+export type Weekly = Times & {weekday:number;staffId:number}
+export type Planned = Times & {staffId:number;date:string}
+export type Preview = { rows: Planned[]; note?: string; copy?: Shift }
+
+export function generate(month:string, source:Weekly[] | Shift[], saved:Shift[], previous:boolean):Preview {
+  const [y,m]=month.split('-').map(Number)
+  const prior = dateKey(new Date(y,m-2,1)).slice(0,7)
+  const rows:Planned[]=[]
+  let missing=0, existing=0
+  function add(d:Date, item:Weekly | Shift) {
+    if(d.getMonth()!==m-1) {missing++;return}
+    const date=dateKey(d)
+    const {staffId,start,end,breakMinutes}=item
+    if(saved.some(s=>s.date===date && s.staffId===staffId && s.start===start && s.end===end && s.breakMinutes===breakMinutes)){
+      existing++
+      return
+    }
+    rows.push({date,staffId,start,end,breakMinutes})
+  }
+  for(const item of source){
+    if('date' in item){
+      const old=new Date(item.date+'T12:00:00')
+      if(!item.date.startsWith(prior)) continue
+      const first=1+(old.getDay()-new Date(y,m-1,1).getDay()+7)%7
+      add(new Date(y,m-1,first+7*Math.floor((old.getDate()-1)/7)),item)
+    }else{
+      for(let i=1;i<=new Date(y,m,0).getDate();i++){
+        const day=new Date(y,m-1,i)
+        if(day.getDay()===item.weekday) add(day,item)
+      }
+    }
+  }
+  const note = month+' · '+(previous?'지난달과 같은 순서의 요일로 복사':'기본 패턴 적용')+
+    ' · 기존 동일 일정 '+existing+'건 제외'+(missing?' · 이번 달에 없는 요일 '+missing+'건 제외':'')
+  return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)),note}
+}
+
+export function PatternEditor({person,close}:{person:number;close:(text?:string)=>void}){
+  const modeTime=useDirect('time')
+  const {staff}=useOperations()
+  const [id,setId]=useState(person||staff[0].id)
+  const [days,setDays]=useState<Weekly[]>([])
+  const [pending,setPending]=useState(true)
+  const [error,setError]=useState('')
+  const [dirty,setDirty]=useState(false)
+  useEffect(()=>{
+    let active=true
+    api<Weekly[]>('/patterns').then(all=>{
+      if(active) {setDays(all.filter(d=>d.staffId===id));setPending(false)}
+    }).catch(()=>{if(active)setError('기본 패턴을 읽지 못했습니다. 다시 열어 주세요.')})
+    return ()=>{active=false}
+  },[id])
+  const change=(next:Weekly[])=>{setDays(next);setDirty(true);setError('')}
+  const discard=()=>!dirty || confirm('저장하지 않은 패턴을 버릴까요?')
+  async function save(e:FormEvent){
+    e.preventDefault()
+    if(pending || !dirty) return
+    if(days.some(d=>shiftLength(d.start,d.end)<=d.breakMinutes)) return setError('휴게시간은 근무시간보다 짧아야 합니다.')
+    if(!days.length && !confirm('이 직원의 기본 패턴을 지울까요? 기존 일정은 유지됩니다.')) return
+    setPending(true)
+    try{
+      await api('/patterns/'+id,'PUT',{days:days.map(({weekday,start,end,breakMinutes})=>({weekday,start,end,breakMinutes}))})
+      close('기본 패턴을 저장했습니다. 원하는 달에서 패턴 적용을 눌러 일정을 추가하세요.')
+    }catch(err){setError(err instanceof Error?err.message:'저장 실패');setPending(false)}
+  }
+  return <section className="panel planner">
+    <div className="line"><h3>기본 근무 패턴</h3><button className="secondary" disabled={pending&&dirty} onClick={()=>{if(discard())close()}}>닫기</button></div>
+    <p className="muted">매주 일하는 요일과 시간을 정해 두세요. 기존 근무 일정은 바뀌지 않습니다.</p>
+    <form className="operation-form" onSubmit={save}>
+      <label>직원<select value={id} disabled={pending} onChange={e=>{
+        if(!discard()) return
+        setDirty(false);setPending(true);setDays([]);setError('');setId(Number(e.target.value))
+      }}>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <TimeSwitch {...modeTime}/>
+      {weekdays.map((w,i)=>{
+        const row=days.find(d=>d.weekday===i)
+        const update=(v:Partial<Times>)=>change(days.map(d=>d.weekday===i?{...d,...v}:d))
+        return <div className="pattern-day" key={w}>
+          <label className="operation-checkbox"><input type="checkbox" disabled={pending} checked={!!row}
+            onChange={()=>change(row?days.filter(d=>d!==row):[...days,{...(days.at(-1)??{start:'18:00',end:'23:00',breakMinutes:0}),staffId:id,weekday:i}])}/>{w}요일</label>
+          {row && <div className="planner-times">
+            <Clocks direct={modeTime.direct} times={row} update={update}/>
+            <Quantity compact value={row.breakMinutes<0?'':String(row.breakMinutes)}
+              change={v=>update({breakMinutes:v===''?-1:Number(v)})}/>
+          </div>}
+        </div>
+      })}
+      <small>새로 선택한 요일은 직전에 선택한 요일의 시간을 가져옵니다. 퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
+      {error && <p role="alert">{error}</p>}
+      <button disabled={pending||!dirty} className="operation-primary">주 {days.length}일 패턴 저장</button>
+    </form>
+  </section>
+}
+
+export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(message?:string)=>void}){
+  const modeTime=useDirect('time')
+  const {staff,mutate,loading}=useOperations()
+  const [selection,setSelection]=useState<number[]>([])
+  const [error,setError]=useState('')
+  const chosen=rows.filter(r=>selection.includes(r.id))
+  const [time,setTime]=useState<Times>({start:rows[0].start,end:rows[0].end,breakMinutes:rows[0].breakMinutes})
+  const select=(items:number[])=>{setError('');setSelection(items)}
+  const changed=chosen.map(r=>({...r,...time}))
+  const invalid=time.breakMinutes<0 || !(shiftLength(time.start,time.end)>time.breakMinutes)
+  async function submit(action:'UPDATE'|'DELETE'){
+    if(!chosen.length || loading || chosen.length>300) return
+    const verb=action==='DELETE'?'삭제':'시간 변경'
+    if(!confirm(month+' 선택한 근무 '+chosen.length+'건을 '+verb+'할까요?'+(action==='DELETE'?' 삭제 후에는 복구할 수 없습니다.':''))) return
+    const err=await mutate('/shifts/selection','POST',{action,rows:chosen,...(action==='UPDATE'?time:{})})
+    if(err) setError(err)
+    else close(chosen.length+'건 '+verb+' 완료')
+  }
+  return <section className="panel planner">
+    <div className="line"><h3>{month} · 일괄 관리</h3><button className="secondary" disabled={loading} onClick={()=>close()}>닫기</button></div>
+    <p className="muted">현재 필터에 해당하는 일정만 표시합니다. 변경 신청이 대기 중이거나 승인된 근무는 수정할 수 없고, 신청 이력이 있는 근무는 삭제할 수 없습니다.</p>
+    <label className="bulk-row"><input type="checkbox" checked={chosen.length===rows.length} onChange={e=>select(e.target.checked?rows.map(r=>r.id):[])}/>전체 선택 · {chosen.length}/{rows.length}건</label>
+    <div className="batch-items">{rows.map(r=><label className="bulk-row" key={r.id}>
+      <input type="checkbox" checked={selection.includes(r.id)} onChange={e=>select(e.target.checked?[...selection,r.id]:selection.filter(id=>id!==r.id))}/>
+      <span>{r.date.slice(5)} · {staff.find(s=>s.id===r.staffId)?.name}</span>
+      <small>{r.start}–{r.end} · 휴게 {r.breakMinutes}분</small>
+    </label>)}</div>
+    <form className="operation-form" onSubmit={e=>{e.preventDefault();void submit('UPDATE')}}>
+      <TimeSwitch {...modeTime}/>
+      <div className="planner-times">
+        <Clocks direct={modeTime.direct} times={time} update={part=>setTime({...time,...part})}/>
+        <Quantity compact value={time.breakMinutes<0?'':String(time.breakMinutes)}
+          change={v=>setTime({...time,breakMinutes:v===''?-1:Number(v)})}/>
+      </div>
+      {chosen.length>0 && <p className="muted">{invalid?'시간과 휴게시간을 확인하세요.':'변경 후 '+hours(changed.reduce((n,r)=>n+paidMinutes(r),0))+' · 예상 기본급 '+money(changed.reduce((n,r)=>n+shiftPay(r),0))}</p>}
+      {error && <p role="alert">{error}</p>}
+      {chosen.length>300 && <p role="alert">한 번에 300건까지 선택해 주세요.</p>}
+      <div className="operation-actions">
+        <button className="operation-primary" disabled={loading||!chosen.length||invalid||chosen.length>300}>선택 시간 변경</button>
+        <button type="button" className="secondary danger" disabled={loading||!chosen.length||chosen.length>300} onClick={()=>submit('DELETE')}>선택 삭제</button>
+      </div>
+    </form>
+  </section>
+}

@@ -8,6 +8,7 @@ import { Staff } from './pages/Staff'
 import { Sales } from './pages/Sales'
 import { isDemo, useOperationsStore } from './operations'
 import './styles.css'
+import './pages/roster.css'
 import { AccountBar, Access } from './Access'
 
 const primaryTabs = [

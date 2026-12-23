@@ -1,0 +1,137 @@
+.roster-heading { margin: 0 0 18px; flex-wrap: wrap }
+.roster-heading h2 { font-size: clamp(22px, 2vw, 30px) }
+.roster-heading button, .batch button, .excel-tools label, .month-title, .roster .secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
+}
+.roster .secondary, .batch .secondary { background: white; color: #24483f; border-color: #d7e1dc }
+.month-title { gap: 12px; font-size: 18px }
+.month-title button { font-size: 12px; padding: 6px 10px }
+.roster { container-type: inline-size }
+.roster .calendar {
+  grid-template-columns: repeat(7,minmax(0,1fr)); gap: 1px;
+  background: #e3eae6; border: 1px solid #e3eae6; border-radius: 13px;
+  overflow: hidden; margin-top: 14px;
+}
+.roster .calendar > div { background: #f6f9f7 }
+.roster .weekday { font-weight: 650; color: #52675f }
+.roster .weekday:first-child, .roster .day:nth-child(7n+1) .day-number { color:#b74945 }
+.roster .weekday:nth-child(7), .roster .day:nth-child(7n) .day-number { color:#365dae }
+.roster button.day {
+  padding: 5px 4px; display: flex; flex-direction: column; gap: 4px;
+  align-items: stretch; min-width: 0; min-height: 105px; background: white;
+  border: 0; border-radius: 0; color: #283f38; text-align: left; font: inherit;
+}
+.roster button.day:hover { background: #f6fbf8 }
+.roster button.day[aria-pressed=true], .roster button.day:focus-visible {
+  color: #194e3c; background: #edf8f1; box-shadow: inset 0 0 0 2px #217254; border-radius: 6px;
+}
+.day-number { display: grid; place-items: center; width: 24px; height: 24px; font-size: 13px; font-weight: 600 }
+.roster .day[aria-current=date] .day-number { color: white; background: #16583f; border-radius: 50% }
+.shift-tag {
+  display: grid; gap: 1px; padding: 4px 5px; border-radius: 5px;
+  background: var(--tint); color: var(--ink); border-left: 3px solid var(--bar);
+  font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.shift-tag b, .shift-tag span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.shift-tag b { font-size: 12px }
+.tone-1 { --tint:#def3e8; --ink:#12503e; --bar:#33956b }
+.tone-2 { --tint:#e6edff; --ink:#254892; --bar:#607fd3 }
+.tone-3 { --tint:#fff0cf; --ink:#794707; --bar:#db983a }
+.tone-4 { --tint:#f0e9fe; --ink:#5c379b; --bar:#9371d9 }
+.tone-5 { --tint:#fce6e9; --ink:#902d4a; --bar:#d96a80 }
+.tone-0 { --tint:#daf3f6; --ink:#185966; --bar:#4294a2 }
+.day-count { font-size: 13px; background:#e6f4ec; border-radius: 99px; padding: 4px 9px; color:#155b41 }
+.roster .day small { text-align:center; font-size:11px }
+@container (max-width: 670px) {
+  .roster button.day { min-height: 80px; padding: 3px 1px; gap: 3px }
+  .shift-tag { border-left: 0; padding: 3px 1px; text-align: center }
+  .shift-tag span { display:none }
+  .shift-tag b { font-size: clamp(10px, 3cqw, 12px) }
+  .day-number { font-size:12px; width:21px; height:21px; align-self:center }
+}
+.batch-layout { display:grid; grid-template-columns: minmax(300px, 2fr) minmax(270px, 3fr); gap: 24px }
+.batch .operation-form { margin: 0 }
+.batch :disabled, .roster-heading :disabled { opacity:.55; cursor:not-allowed }
+.excel-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:15px 0 20px; padding:14px; background:#f4f8f5; border-radius:12px }
+.excel-tools label { position:relative; border-radius:10px; padding:10px 12px; color:white; background:#18604a; font-size:13px; font-weight:600 }
+.excel-tools label:focus-within { outline:2px solid #347c65; outline-offset:3px }
+.excel-tools input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer }
+.batch small, .date-pick small { font-size:12px; color:#51665d; line-height:1.6 }
+.date-pick { border:1px solid #dbe4df; border-radius:14px; padding:12px; background:white; width:100%; max-width:530px; min-width:0 }
+.date-pick .line { flex-wrap:wrap; font-size:14px }
+.date-pick button { background:#f2f6f4; color:#234d40; border:none; border-radius:8px; min-height:34px; padding:5px 9px; cursor:pointer }
+.date-pick .line:first-child button { font-size:20px; width:34px }
+.pick-grid { margin:10px 0; display:grid; gap:4px; grid-template-columns: repeat(7,minmax(0,1fr)) }
+.pick-grid button { padding:0; font-size:13px; background:#f7f8f7 }
+.pick-grid button:nth-child(-n+7) { font-weight:700; color:#235b43; background:#e4f2eb }
+.pick-grid button:hover { box-shadow:inset 0 0 0 1px #277755 }
+.pick-grid button[aria-pressed=true] { background:#18563f; color:white }
+.batch-review { min-width:0; padding:18px; border:1px solid #dce7df; border-radius:14px; align-self:start }
+.batch-items { max-height: min(50vh,460px); overflow:auto }
+.batch-row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:14px; padding:10px 0; border-bottom:1px solid #e9eeeb; overflow-wrap:anywhere }
+.batch-row small { display:block }
+.batch .roster-error { color:#a13329; font-size:13px; font-weight:600 }
+.batch .operation-primary { width:100%; min-height:44px }
+@media(max-width:1099px) {
+  .batch-layout { grid-template-columns:minmax(0,1fr); gap:16px }
+  .batch-review { padding:12px }
+  .excel-tools { padding:10px }
+  .excel-tools :is(button,label) { flex:auto; padding:10px 6px; font-size:12px }
+  .batch .operation-form, .initial-shift { grid-template-columns:minmax(0,1fr) }
+  .date-pick { padding:8px }
+  .date-pick .line { gap:4px }
+  .date-pick .line button { padding:5px 7px }
+  .pick-grid { gap:3px }
+  .batch .operation-fields input { width:100% }
+}
+
+.roster-status, .file-status { color: #204d3c; font-size:14px; line-height:1.6; overflow-wrap:anywhere }
+.file-status { width:100%; padding:8px 0 0; border-top:1px solid #dbe6df }
+.roster-status { background:#edf6ef; padding:10px 14px; border-radius:10px }
+.schedule-details, .batch-layout form { container-type:inline-size; min-width:0 }
+.schedule-details .operation-form label, .batch-layout .operation-form label { min-width:0 }
+.schedule-details .operation-form input, .schedule-details select { width:100% }
+@container (max-width: 345px) {
+  .schedule-details .operation-fields { grid-template-columns:minmax(0,1fr) }
+}
+@container (max-width: 287px) {
+  .batch-layout .operation-fields { grid-template-columns:minmax(0,1fr) }
+}
+@container (min-width: 460px) and (max-width: 670px) {
+  .shift-tag span { display:block; font-size:10px; letter-spacing:-.3px }
+}
+
+.plan-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px }
+.plan-stats div { background:white; padding:16px; border:1px solid #dce5df; border-radius:14px; display:grid; gap:7px }
+.plan-stats div:last-child { background:#124d3d; color:white; border-color:#124d3d }
+.plan-stats span { font-size:13px; opacity:.85 }
+.plan-stats strong { font-size:clamp(17px,1.5vw,24px); overflow-wrap:anywhere; letter-spacing:-.03em }
+.planner-tools, .planner-tools fieldset, .bulk-row, .pattern-day { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.planner-tools { margin-bottom:14px; justify-content:space-between }
+.planner-tools fieldset { padding:0; border:0; margin:0; min-width:0 }
+.planner-tools select, .planner-tools button, .planner .secondary { font-size:14px; border:1px solid #d4e2d9; padding:10px 13px; border-radius:10px; cursor:pointer; color:#194836; background:white; max-width:100% }
+.planner-tools button:nth-child(2), .review-cost { background:#e3f2e9; color:#18503c; font-weight:600 }
+.planner-tools button:hover, .planner .secondary:hover {border-color:#197151}
+.planner-tools :disabled, .planner button:disabled {opacity:.55;cursor:not-allowed}
+.planner label { min-width:0 }
+.pattern-day,.bulk-row { border-bottom:1px solid #e4ece6; padding:10px 0; font-size:14px }
+.pattern-day { justify-content:space-between; min-width:0 }
+.pattern-day label.operation-checkbox, .bulk-row { cursor:pointer; min-height:38px }
+.planner input[type=checkbox] { width:17px; height:17px; accent-color:#19543e }
+.planner-times { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; width:min(100%,560px) }
+.planner-times input { width:100%; box-sizing:border-box }
+.bulk-row small { color:#53655d; margin-left:auto }
+.planner .danger, .planner [role=alert] { color:#ab3024 }
+.planner .operation-primary { cursor:pointer }
+.planner .operation-form { grid-template-columns:minmax(0,1fr) }
+.review-cost { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:14px; padding:12px; border-radius:10px }
+@media(max-width:899px){
+  .plan-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .plan-stats div { padding:11px }
+  .plan-stats span { font-size:12px }
+  .planner-tools fieldset { display:grid; grid-template-columns:1fr 1fr; width:100%; gap:6px }
+  .planner-tools select { width:100% }
+  .planner-tools button { padding:10px 5px; font-size:13px }
+  .planner-times { grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)) }
+  .bulk-row small { width:100%; padding-left:26px }
+}

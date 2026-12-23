@@ -1,0 +1,38 @@
+.entry-switch, .entry-switch [role=group], .entry-chips {
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+.entry-switch { justify-content:space-between; gap:8px; font-size:14px; color:#203d32 }
+.entry-switch [role=group] { background:#edf2ef; border-radius:11px; padding:3px; gap:2px }
+.entry-switch [role=group] button, .entry-chips[role=group] button {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  color:#4a6056; font:inherit; font-size:13px; font-weight:550; line-height:1.4;
+  width:auto; min-height:34px; padding:6px 10px; margin:0; background:transparent;
+  border-radius:8px; border:1px solid transparent; cursor:pointer;
+}
+.entry-switch [role=group] button[aria-pressed=true] {
+  background:#fff; color:#0c593e; box-shadow:0 1px 4px #193d2821; font-weight:700;
+}
+.entry-chips { margin-top:8px }
+.entry-chips[role=group] button { background:#f7faf8; border-color:#d8e4dd; border-radius:18px }
+.entry-chips[role=group] button[aria-pressed=true] { background:#e2f4e8; border-color:#67a78b; color:#0b533b }
+.entry-switch [role=group] button:hover,.entry-chips[role=group] button:hover { color:#0b533b; border-color:#70a68f }
+.entry-hint, .entry-warning { display:block; font-size:12px; line-height:1.5; margin-top:6px; color:#4e675a }
+small.entry-warning, .date-pick small.entry-warning { color:#aa3524 }
+.entry-number, .clock-fields label, .planner-times label { min-width:0 }
+.clock-fields input:not([type=hidden]), .entry-number input, .date-text input { width:100%; min-width:0; font-variant-numeric:tabular-nums }
+.clock-fields input[type=hidden] { display:none }
+.date-pick .entry-switch { margin-bottom:10px }
+.date-text { margin:12px 0; overflow-wrap:anywhere }
+.date-text small { display:block; margin-top:6px }
+.date-text input[aria-invalid=true] { border-color:#bf554a }
+.planner-times { align-items:start }
+.planner-times .entry-number { display:grid; gap:5px }
+.operation-form .entry-number select { font-size:12px; min-width:0; padding:5px; color:#195339 }
+.changes .entry-switch { margin-top:14px }
+.changes .clock-fields label { margin:12px 0 0 }
+@media(max-width:640px) {
+  .entry-switch [role=group] button,.entry-chips[role=group] button { padding:6px 8px; min-height:36px }
+  .entry-switch [role=group] svg { display:none }
+  .clock-fields input, .date-text input, .entry-number input, .planner-times input { font-size:16px }
+  .changes .clock-fields { grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)) }
+}

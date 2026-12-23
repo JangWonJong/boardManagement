@@ -1,11 +1,16 @@
+import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useState, type FormEvent } from 'react'
+import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
+import { PatternEditor, BulkEdit, generate, type Weekly, type Preview } from './Planner'
+import { BatchSchedule } from './BatchSchedule'
 import { Link } from 'react-router-dom'
-import { dateKey, money, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
+import { api, hours, paidMinutes, dateKey, isDemo, money, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
 
-const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes: '0', repeat: false }
+const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes: '0' }
 
 export function Schedule() {
   const { staff, shifts, mutate, loading } = useOperations()
+  const modeTime = useDirect('time')
   const [date, setDate] = useState(() => new Date())
   const [draft, setDraft] = useState(initial)
   const [message, setMessage] = useState('')
@@ -14,17 +19,48 @@ export function Schedule() {
   const days = new Date(year, month + 1, 0).getDate()
   const offset = new Date(year, month, 1).getDay()
   const selected = dateKey(date)
-  const dayShifts = shifts.filter(shift => shift.date === selected).sort((a, b) => a.start.localeCompare(b.start))
-  const occupiedDates = new Set(shifts.map(shift => shift.date))
+  const [person,setPerson]=useState(0)
+  const [preview,setPreview]=useState<Preview>()
+  const [mode,setMode]=useState<'pattern'|'bulk'>()
+  const [fetching,setFetching]=useState(false)
+  const batch=!!preview || !!mode
+  const ym=selected.slice(0,7)
+  const visible=person ? shifts.filter(s=>s.staffId===person) : shifts
+  const monthly=visible.filter(s=>s.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start))
+  const dayShifts = monthly.filter(shift => shift.date === selected).sort((a, b) => a.start.localeCompare(b.start))
+  async function plan(previous:boolean){
+    setFetching(true)
+    setMessage('')
+    try {
+      const source=previous ? visible : (await api<Weekly[]>('/patterns')).filter(s=>!person || s.staffId===person)
+      const next=generate(ym,source,shifts,previous)
+      if(next.rows.length) setPreview(next)
+      else setMessage(next.note+' · '+(previous?'복사할 근무가 없습니다.':'추가할 근무가 없습니다. 기본 패턴을 확인해 주세요.'))
+    } catch { setMessage('기본 패턴을 불러오지 못했습니다.') }
+    finally { setFetching(false) }
+  }
+  function closeMode(text=''){
+    setMode(undefined)
+    setMessage(text)
+  }
+  const names = new Map(staff.map(s => [s.id,s.name]))
+  const today = dateKey(new Date())
+  const byDate = new Map<string,Shift[]>()
+  for (const shift of monthly) {
+    const group = byDate.get(shift.date) ?? []
+    group.push(shift)
+    byDate.set(shift.date, group)
+  }
+  const label = (s: Shift) => names.get(s.staffId)+' '+s.start+'–'+(s.end<=s.start?'익일 ':'')+s.end
 
   function select(next: Date) {
     setDate(next)
-    setDraft(initial)
+    setDraft({...initial, staffId:person?String(person):''})
     setMessage('')
   }
 
   function edit(shift: Shift) {
-    setDraft({ ...shift, staffId: String(shift.staffId), breakMinutes: String(shift.breakMinutes), repeat: false })
+    setDraft({ ...shift, staffId: String(shift.staffId), breakMinutes: String(shift.breakMinutes) })
     setMessage('')
   }
 
@@ -38,10 +74,13 @@ export function Schedule() {
     }
     setMessage('저장 중…')
     const error = await mutate(draft.id ? '/shifts/' + draft.id : '/shifts', draft.id ? 'PUT' : 'POST', {
-      staffId, date: selected, start: draft.start, end: draft.end, breakMinutes, repeat: draft.repeat,
+      staffId, date: selected, start: draft.start, end: draft.end, breakMinutes,
     })
     setMessage(error || '근무 일정을 저장했습니다.')
-    if (!error) setDraft(initial)
+    if (!error) {
+      if(person && staffId!==person) setPerson(0)
+      setDraft({...initial,staffId:person && staffId===person ? String(person):''})
+    }
   }
 
   async function remove(shift: Shift) {
@@ -54,40 +93,89 @@ export function Schedule() {
 
   return (
     <>
-      <h2>근무표</h2>
-      <div className="schedule-layout">
-        <div className="schedule-board">
+      <div className="line roster-heading">
+        <h2>근무표</h2>
+        {!batch && !isDemo && <button className="operation-primary" disabled={!staff.length || loading || fetching} onClick={()=>{setPreview({rows:[]});setMessage('')}}>
+          <CalendarPlus size={17}/> 일괄 등록 · 엑셀
+        </button>}
+      </div>
+      {!batch && <>
+        <div className="plan-stats">
+          <div><span>{month+1}월 근무자</span><strong>{new Set(monthly.map(s=>s.staffId)).size}명</strong></div>
+          <div><span>근무 일정</span><strong>{monthly.length}건</strong></div>
+          <div><span>예정 근무시간</span><strong>{hours(monthly.reduce((n,s)=>n+paidMinutes(s),0))}</strong></div>
+          <div><span>예상 기본급 · 근무표 기준</span><strong>{money(monthly.reduce((n,s)=>n+shiftPay(s),0))}</strong></div>
+        </div>
+        <div className="planner-tools">
+          <select aria-label="직원 필터" value={person} disabled={fetching} onChange={e=>{
+            setPerson(Number(e.target.value));setDraft({...initial,staffId:Number(e.target.value)?e.target.value:''});setMessage('')
+          }}>
+            <option value="0">전체 직원</option>
+            {staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          {!isDemo && <fieldset disabled={loading||fetching||!staff.length}>
+            <button onClick={()=>{setMessage('');setMode('pattern')}}>기본 패턴</button>
+            <button onClick={()=>plan(false)}>{month+1}월 패턴 적용</button>
+            <button onClick={()=>plan(true)}>지난달 복사</button>
+            <button disabled={!monthly.length} onClick={()=>{setMessage('');setMode('bulk')}}>일괄 수정·삭제</button>
+          </fieldset>}
+        </div>
+      </>}
+      {mode==='pattern' && <PatternEditor person={person} close={closeMode}/>}
+      {mode==='bulk' && <BulkEdit rows={monthly} month={ym} close={closeMode}/>}
+      {message && <p className="roster-status" role="status">{message}</p>}
+      {preview && <BatchSchedule person={person} preview={preview} selected={selected} close={(day,count)=>{
+        setPreview(undefined)
+        if(day) {setPerson(0);setDate(new Date(day+'T12:00:00'));setDraft(initial);setMessage(count+'건의 근무를 등록했습니다.')}
+      }}/>}
+      {!batch && <>
+      <div className="schedule-layout" inert={fetching}>
+        <div className="schedule-board roster">
           <div className="line">
-            <button type="button" className="secondary" aria-label="이전 달" onClick={() => select(new Date(year, month - 1, 1))}>‹</button>
-            <strong className="month">{year}년 {month + 1}월</strong>
-            <button type="button" className="secondary" aria-label="다음 달" onClick={() => select(new Date(year, month + 1, 1))}>›</button>
+            <button type="button" className="secondary" aria-label="이전 달" disabled={fetching} onClick={() => select(new Date(year, month - 1, 1))}><ChevronLeft size={17}/></button>
+            <div className="month-title"><strong>{year}년 {month + 1}월</strong><button className="secondary" onClick={()=>select(new Date())}>오늘</button></div>
+            <button type="button" className="secondary" aria-label="다음 달" onClick={() => select(new Date(year, month + 1, 1))}><ChevronRight size={17}/></button>
           </div>
           <div className="calendar">
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <div key={day} className="weekday">{day}</div>)}
             {Array.from({ length: offset }, (_, index) => <div key={'blank-' + index} aria-hidden="true" />)}
             {Array.from({ length: days }, (_, index) => {
               const next = new Date(year, month, index + 1)
-              const hasShift = occupiedDates.has(dateKey(next))
+              const day = dateKey(next)
+              const list = (byDate.get(day) ?? []).sort((a,b)=>a.start.localeCompare(b.start))
+              const info = list.map(label).join(', ')
               return (
                 <button type="button" className="day" key={index} aria-pressed={index + 1 === date.getDate()}
-                  aria-label={(month + 1) + '월 ' + (index + 1) + '일' + (hasShift ? ', 근무 일정 있음' : '')}
+                  aria-label={(month + 1) + '월 ' + (index + 1) + '일' + info} title={info} aria-current={day === today ? 'date' : undefined}
                   onClick={() => select(next)}>
-                  {index + 1}{hasShift && <span className="day-marker" />}
+                  <span className="day-number">{index + 1}</span>
+                  {list.slice(0,3).map(s => <span className={'shift-tag tone-'+s.staffId%6} key={s.id}>
+                    <b>{names.get(s.staffId)}</b>
+                    <span>{s.start}–{s.end}{s.end<=s.start?'⁺¹':''}</span>
+                  </span>)}
+                  {list.length>3 && <small>+{list.length-3}건</small>}
                 </button>
               )
             })}
+            {Array.from({ length: (7 - (days + offset) % 7) % 7 }, (_,i) =>
+              <div key={'end-' + i} aria-hidden="true" />)}
           </div>
         </div>
         <div className="schedule-details">
           <section className="panel">
-            <h3>{month + 1}월 {date.getDate()}일 근무</h3>
+            <h3>{month + 1}월 {date.getDate()}일 근무 <small className="day-count">{dayShifts.length}건</small></h3>
             {dayShifts.length === 0 && <p className="empty">등록된 근무가 없습니다.</p>}
             {dayShifts.map(shift => (
               <div key={shift.id} className="operation-row">
                 <div><strong>{staff.find(person => person.id === shift.staffId)?.name}</strong>
-                  <small>{shift.start}–{shift.end} · 휴게 {shift.breakMinutes}분 · {money(shiftPay(shift))}</small></div>
+                  <small>{shift.start}–{shift.end<=shift.start?'익일 ':''}{shift.end} · 휴게 {shift.breakMinutes}분 · {money(shiftPay(shift))}</small></div>
                 <div className="operation-actions">
                   <button type="button" className="secondary" onClick={() => edit(shift)}>수정</button>
+                  {!isDemo && <button type="button" className="secondary" onClick={()=>{
+                    setMessage('')
+                    setPreview({rows:[],copy:shift,note:label(shift)+' · 복사할 날짜를 선택해 목록에 추가하세요.'})
+                    window.scrollTo(0,0)
+                  }}>복사</button>}
                   <button type="button" className="secondary" onClick={() => remove(shift)}>삭제</button>
                 </div>
               </div>
@@ -99,14 +187,13 @@ export function Schedule() {
               <form className="operation-form" onSubmit={save}>
                 <label><span id="schedule-staff-label">직원</span><select aria-labelledby="schedule-staff-label" required value={draft.staffId} onChange={event => setDraft({ ...draft, staffId: event.target.value })}>
                   <option value="">직원 선택</option>
-                  {staff.map(person => <option key={person.id} value={person.id}>{person.name} · {money(person.wage)}</option>)}
+                  {staff.filter(s=>!person||draft.id||s.id===person).map(person => <option key={person.id} value={person.id}>{person.name} · {money(person.wage)}</option>)}
                 </select></label>
-                <div className="operation-fields">
-                  <label>출근<input required type="time" value={draft.start} onChange={event => setDraft({ ...draft, start: event.target.value })} /></label>
-                  <label>퇴근<input required type="time" value={draft.end} onChange={event => setDraft({ ...draft, end: event.target.value })} /></label>
+                <TimeSwitch {...modeTime}/>
+                <div className="operation-fields clock-fields">
+                  <Clocks key={draft.id} direct={modeTime.direct} times={draft} update={part=>setDraft(d=>({...d,...part}))}/>
                 </div>
-                <label>휴게시간 (분)<input required type="number" min="0" step="1" value={draft.breakMinutes} onChange={event => setDraft({ ...draft, breakMinutes: event.target.value })} /></label>
-                {!draft.id && <label className="operation-checkbox"><input type="checkbox" checked={draft.repeat} onChange={event => setDraft({ ...draft, repeat: event.target.checked })} />매주 같은 요일에 4주 등록</label>}
+                <Quantity value={draft.breakMinutes} change={v=>setDraft({...draft,breakMinutes:v})}/>
                 <div className="operation-actions">
                   <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '일정 등록'}</button>
                   {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(initial)}>취소</button>}
@@ -114,10 +201,11 @@ export function Schedule() {
                 <small className="muted">퇴근 시각이 출근 시각보다 빠르거나 같으면 다음 날로 계산합니다.</small>
               </form>
             )}
-            <p className="muted" role="status">{message}</p>
+
           </section>
         </div>
       </div>
+      </>}
     </>
   )
 }

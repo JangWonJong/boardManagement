@@ -1,3 +1,4 @@
+import { FormTimes, Reason } from './InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, money, type PaidShift } from './operations'
 
@@ -70,12 +71,9 @@ export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refres
       {available?.map(s => <option key={s.id} value={s.id}>{s.date} {s.start} ~ {s.end}</option>)}
     </select>}
     {selected && <form key={selected.id} onSubmit={submit}>
-      <div className="line">
-        <label>실제 출근<input type="time" name="start" defaultValue={selected.start} required /></label>
-        <label>실제 퇴근<input type="time" name="end" defaultValue={selected.end} required /></label>
-      </div>
+      <FormTimes start={selected.start} end={selected.end} actual/>
       <label><input type="checkbox" name="next" defaultChecked={overnight} /> 익일 퇴근</label>
-      <input aria-label="변경 사유" name="reason" maxLength={300} placeholder="변경 사유" required />
+      <Reason/>
       <button disabled={busy}>변경 신청</button>
     </form>}
     {error && <p role="alert">{error}</p>}
