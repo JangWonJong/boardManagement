@@ -1,0 +1,20 @@
+.staff-list .operation-row { border:0; padding-bottom:6px }
+.staff-list article { border-bottom:1px solid #e4ebe6; padding:4px 0 12px; overflow-wrap:anywhere }
+.staff-list article:last-child { border:0; padding-bottom:0 }
+.staff-badge { display:inline-block; margin-left:8px; padding:3px 8px; border-radius:12px; font-size:12px; color:#155b45; background:#e9f5ee }
+.staff-badge[data-status="LEFT"] { background:#f1f2f3; color:#565f65 }
+.staff-badge[data-status="LEAVE"], .staff-badge[data-status="BEFORE"] { color:#824c19; background:#fff3df }
+.staff-log { font-size:14px; color:#30473f }
+.staff-log summary { cursor:pointer; color:#295b75; width:fit-content; padding:8px 0 }
+.staff-events,.wage-period { border:1px solid #dce6e0; background:#f7faf8; border-radius:12px; padding:12px }
+.staff-events>div { display:flex; gap:6px 14px; flex-wrap:wrap; padding:6px 0; align-items:center }
+.staff-events time { color:#58675f; font-size:13px; min-width:95px }
+.staff-events small { color:#34638e }
+.staff-events .superseded { color:#667069; text-decoration:line-through }
+.staff-status { grid-template-columns:minmax(0,1fr); max-width:630px }
+.staff-status label,.wage-period label,.operation-form input[type=date] { min-width:0; max-width:100%; box-sizing:border-box }
+.staff-log [role=alert] { color:#983529 }
+.wage-period { display:grid; gap:8px; font-size:14px }
+@media(min-width:960px) {
+  .staff-status { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end }
+}

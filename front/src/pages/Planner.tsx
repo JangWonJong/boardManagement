@@ -1,7 +1,7 @@
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, dateKey, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
-import { weekdays } from './MonthDays'
+import { ShiftPresets, weekdays } from './ShiftPresets'
 
 type Times = Pick<Shift,'start'|'end'|'breakMinutes'>
 export type Weekly = Times & {weekday:number;staffId:number}
@@ -80,6 +80,13 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
         if(!discard()) return
         setDirty(false);setPending(true);setDays([]);setError('');setId(Number(e.target.value))
       }}>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <ShiftPresets kind="days" disabled={pending} mask={days.reduce((mask,d) => mask | (1 << d.weekday),0)}
+        hint="같은 요일의 시간은 유지됩니다. 새 요일은 마지막으로 선택한 시간을 사용합니다."
+        apply={mask => change(weekdays.flatMap((_,weekday) => mask & (1 << weekday)
+          ? [days.find(d=>d.weekday===weekday) ?? { ...(days.at(-1) ?? {start:'18:00',end:'23:00',breakMinutes:0}), staffId:id, weekday }]
+          : []))}/>
+      <ShiftPresets kind="time" disabled={pending || !days.length} hint="선택한 모든 요일에 적용한 후 각 요일을 따로 수정할 수 있어요."
+        apply={hours => change(days.map(d => ({...d,...hours,breakMinutes:Number(hours.breakMinutes)})))}/>
       <TimeSwitch {...modeTime}/>
       {weekdays.map((w,i)=>{
         const row=days.find(d=>d.weekday===i)
@@ -129,6 +136,8 @@ export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(me
       <small>{r.start}–{r.end} · 휴게 {r.breakMinutes}분</small>
     </label>)}</div>
     <form className="operation-form" onSubmit={e=>{e.preventDefault();void submit('UPDATE')}}>
+      <ShiftPresets kind="time" value={{...time,breakMinutes:String(time.breakMinutes)}}
+        apply={hours => setTime({...hours,breakMinutes:Number(hours.breakMinutes)})}/>
       <TimeSwitch {...modeTime}/>
       <div className="planner-times">
         <Clocks direct={modeTime.direct} times={time} update={part=>setTime({...time,...part})}/>

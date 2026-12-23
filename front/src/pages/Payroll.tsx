@@ -15,7 +15,7 @@ function download(content: string, type: string, name: string) {
 }
 
 export function Payroll() {
-  const { staff, shifts, grades, loading, connectionError } = useOperations()
+  const { staff, shifts, grades, history, loading, connectionError } = useOperations()
   const [month, setMonth] = useState(() => dateKey(new Date()).slice(0, 7))
   const [result, setResult] = useState<{ month: string; rows: PayrollRow[] }>()
   const [error, setError] = useState('')
@@ -61,7 +61,7 @@ export function Payroll() {
         { title: '근무표 보기', hint: '근무 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
         { title: '직원·근무 백업', hint: '전체 기간 · JSON', icon: DatabaseBackup, tone: 'peach',
           disabled: loading || !!connectionError, onClick: () => download(
-            JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), staff, shifts, grades }, null, 2),
+            JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), staff, shifts, grades, history }, null, 2),
             'application/json', '카페관리_백업_' + dateKey(new Date()) + '.json',
           ) },
       ]}/>

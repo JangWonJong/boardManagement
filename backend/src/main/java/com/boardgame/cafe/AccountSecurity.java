@@ -33,7 +33,7 @@ class AccountSecurity {
             url.equals("jdbc:postgresql://127.0.0.1:54329/boardgame");
         return name -> db.query("""
             SELECT username, password_hash, role FROM accounts
-            WHERE COALESCE(login_name, username) = ? AND (NOT local_only OR ?)
+            WHERE COALESCE(login_name, username) = ? AND (NOT local_only OR ?) AND (role='OWNER' OR staff_status(employee_id,store_today())='ACTIVE')
             """, (rs, i) -> User.withUsername(rs.getString("username"))
                 .password(rs.getString("password_hash")).roles(rs.getString("role")).build(),
                 name, local).stream().findFirst().orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
@@ -46,7 +46,7 @@ class AccountSecurity {
             var auth = SecurityContextHolder.getContext().getAuthentication();
             if (session != null && auth != null && session.getAttribute("passwordVersion") instanceof Integer version &&
                 !Boolean.TRUE.equals(db.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=?)",
+                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=? AND staff_status(employee_id,store_today())='ACTIVE')",
                     Boolean.class,auth.getName(),version))) {
                 session.invalidate();
                 SecurityContextHolder.clearContext();

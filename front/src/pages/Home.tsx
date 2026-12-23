@@ -30,7 +30,7 @@ export function Home() {
     { label: '오늘 근무', value: new Set(todayShifts.map(shift => shift.staffId)).size + '명', Icon: CalendarDays },
     { label: '이번 달 근무시간', value: payroll ? hours(payroll.reduce((sum, row) => sum + row.minutes, 0)) : '—', Icon: Clock },
     { label: '예상 인건비', value: payroll ? money(payroll.reduce((sum, row) => sum + row.pay, 0)) : '—', Icon: Coins },
-    { label: '등록 직원', value: staff.length + '명', Icon: Users },
+    { label: '재직 직원', value: staff.filter(s=>!s.employment || s.employment==='ACTIVE').length + '명', Icon: Users },
   ]
   return (
     <>

@@ -2,12 +2,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 
+export type ShiftPreset = { id: number; name: string } & (
+  { dayMask: number } | { dayMask: null; start: string; end: string; breakMinutes: number }
+)
 export type PayGrade = { id: number; name: string; wage: number }
-export type Employee = { id: number; name: string; wage: number; gradeId?: number | null }
+export type Employment = 'ACTIVE' | 'BEFORE' | 'LEAVE' | 'LEFT'
+export type Employee = { id: number; name: string; wage: number; gradeId?: number | null
+  hiredOn?: string | null; employment?: Employment; initialWage?: number }
+export type StaffEvent = { id:number; staffId:number; effectiveOn:string; kind: Exclude<Employment,'BEFORE'> | 'WAGE'
+  wage:number | null; priorWage:number | null }
+
+// History arrives newest effective date first, then newest correction.
+export function employmentOn(person:Employee, history:StaffEvent[], date:string) {
+  if (person.hiredOn && date < person.hiredOn) return 'BEFORE'
+  return history.find((h): h is StaffEvent & {kind:Exclude<Employment,'BEFORE'>} =>h.staffId===person.id && h.kind!=='WAGE' && h.effectiveOn<=date)?.kind ?? 'ACTIVE'
+}
+export function wageOn(person:Employee, history:StaffEvent[], date:string) {
+  return history.find(h=>h.staffId===person.id && h.kind==='WAGE' && h.effectiveOn<=date)?.wage ?? person.initialWage ?? person.wage
+}
+export const storeToday = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
 export type Shift = { id: number; staffId: number; date: string; start: string; end: string; breakMinutes: number; wage: number }
 export type PaidShift = Shift & { approvalId?: number | null }
 export type PayrollRow = { person: Employee; entries: PaidShift[]; minutes: number; pay: number }
-type Records = { grades: PayGrade[]; staff: Employee[]; shifts: Shift[] }
+type Records = { history: StaffEvent[]; grades: PayGrade[]; staff: Employee[]; shifts: Shift[] }
 
 export const isDemo = import.meta.env.MODE === 'demo'
 let csrf = ''
@@ -31,6 +48,7 @@ function demoRecords(path: string, method: string) {
     })),
     { id: 2, staffId: 2, date: today, start: '18:00', end: '23:00', breakMinutes: 30, wage: 13000 },
   ]
+  if (path === '/staff-history') return []
   if (path === '/grades') return []
   if (path === '/staff') return staff
   if (path === '/shifts') return shifts
@@ -62,14 +80,24 @@ export async function api<T>(path: string, method = 'GET', body?: object): Promi
 }
 
 async function loadRecords(): Promise<Records> {
-  const [staff, shifts, grades] = await Promise.all([
-    api<Employee[]>('/staff'), api<Shift[]>('/shifts'), api<PayGrade[]>('/grades'),
+  const [staff, shifts, grades, history] = await Promise.all([
+    api<Employee[]>('/staff'), api<Shift[]>('/shifts'), api<PayGrade[]>('/grades'), api<StaffEvent[]>('/staff-history'),
   ])
-  return { staff, shifts, grades }
+  return { staff, shifts, grades, history }
 }
 
 export function useOperationsStore() {
-  const [records, setRecords] = useState<Records>({ grades: [], staff: [], shifts: [] })
+  const [presets, setPresets] = useState<ShiftPreset[]>([])
+  const [presetError, setPresetError] = useState(false)
+  async function refreshPresets() {
+    if (isDemo) return
+    try {
+      setPresets(await api<ShiftPreset[]>('/shift-presets'))
+      setPresetError(false)
+    } catch { setPresetError(true) }
+  }
+  useEffect(() => { void refreshPresets() }, [])
+  const [records, setRecords] = useState<Records>({ history: [], grades: [], staff: [], shifts: [] })
   const [loading, setLoading] = useState(true)
   const [connectionError, setConnectionError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -105,7 +133,7 @@ export function useOperationsStore() {
     }
   }
 
-  return { ...records, mutate, loading: loading || saving, connectionError, refresh }
+  return { ...records, presets, presetError, refreshPresets, mutate, loading: loading || saving, connectionError, refresh }
 }
 
 export function useOperations() {

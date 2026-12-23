@@ -1,3 +1,5 @@
+import { employmentOn } from '../operations'
+import { ShiftPresets } from './ShiftPresets'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useState, type FormEvent } from 'react'
 import { ManagementActions } from './ManagementActions'
@@ -10,7 +12,7 @@ import { api, hours, paidMinutes, dateKey, isDemo, money, shiftLength, shiftPay,
 const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes: '0' }
 
 export function Schedule() {
-  const { staff, shifts, mutate, loading } = useOperations()
+  const { staff, shifts, mutate, loading, history } = useOperations()
   const modeTime = useDirect('time')
   const [date, setDate] = useState(() => new Date())
   const [draft, setDraft] = useState(initial)
@@ -191,8 +193,9 @@ export function Schedule() {
               <form className="operation-form" onSubmit={save}>
                 <label><span id="schedule-staff-label">직원</span><select aria-labelledby="schedule-staff-label" required value={draft.staffId} onChange={event => setDraft({ ...draft, staffId: event.target.value })}>
                   <option value="">직원 선택</option>
-                  {staff.filter(s=>!person||draft.id||s.id===person).map(person => <option key={person.id} value={person.id}>{person.name} · {money(person.wage)}</option>)}
+                  {staff.filter(s=>(!person||draft.id||s.id===person) && employmentOn(s,history,selected)==='ACTIVE').map(person => <option key={person.id} value={person.id}>{person.name} · {money(person.wage)}</option>)}
                 </select></label>
+                <ShiftPresets kind="time" value={draft} apply={hours => setDraft({...draft, ...hours})}/>
                 <TimeSwitch {...modeTime}/>
                 <div className="operation-fields clock-fields">
                   <Clocks key={draft.id} direct={modeTime.direct} times={draft} update={part=>setDraft(d=>({...d,...part}))}/>

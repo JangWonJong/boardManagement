@@ -1,0 +1,31 @@
+.shift-presets { display:grid; gap:7px; min-width:0; margin:5px 0 }
+.preset-head { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:13px; flex-wrap:wrap }
+.shift-presets .preset-head button, .preset-editor .line button {
+  display:inline-flex; align-items:center; gap:4px; background:none; border:0; padding:6px 2px;
+  color:#356653; font-size:12px; cursor:pointer; min-height:32px
+}
+.preset-options { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr)) }
+.date-pick .preset-options { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.preset-options button, .preset-week button {
+  border:1px solid #dce5df; border-radius:10px; background:white; color:#244b40;
+  padding:8px 4px; cursor:pointer; min-width:0; font-size:13px
+}
+.shift-presets .preset-options button { display:grid; gap:3px; align-content:center; justify-items:center; overflow-wrap:anywhere }
+.shift-presets small, .preset-editor small { color:#53655e; font-size:12px; line-height:1.5; word-break:keep-all }
+.preset-options button[aria-pressed=true], .preset-week button[aria-pressed=true] {
+  background:#e9f6ef; border-color:#47836b; color:#10573e
+}
+.preset-options button:disabled { cursor:not-allowed; opacity:.55 }
+.preset-editor { width:min(430px,94vw); max-height:88dvh; border:1px solid #dce5df; border-radius:18px; padding:20px; color:#1a352a; margin:auto; box-sizing:border-box }
+.preset-editor::backdrop { background:#142b2466 }
+.preset-editor .operation-form { grid-template-columns:minmax(0,1fr) }
+.preset-editor select,.preset-editor input { width:100%; box-sizing:border-box }
+.preset-editor [role=status] { font-size:14px; color:#31564a }
+.preset-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
+.preset-week button { min-height:40px }
+@media (max-width:420px) {
+  .preset-editor { padding:14px }
+  .shift-presets .preset-options button { padding:8px 2px }
+  .preset-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .preset-options small { font-size:11px }
+}

@@ -19,7 +19,8 @@ public class OperationsController {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final String SHIFT_FIELDS = "id, staff_id, work_date, start_time, end_time, break_minutes, wage";
     private static final RowMapper<Employee> EMPLOYEE = (rs, i) ->
-        new Employee(rs.getLong("id"), rs.getString("name"), rs.getInt("wage"), rs.getObject("grade_id", Long.class));
+        new Employee(rs.getLong("id"), rs.getString("name"), rs.getInt("wage"), rs.getObject("grade_id", Long.class),
+            rs.getObject("hired_on", LocalDate.class), rs.getString("employment"), rs.getInt("initial_wage"));
     private static final RowMapper<Shift> SHIFT = (rs, i) -> new Shift(
         rs.getLong("id"), rs.getLong("staff_id"), rs.getObject("work_date", LocalDate.class),
         rs.getObject("start_time", LocalTime.class).format(CLOCK), rs.getObject("end_time", LocalTime.class).format(CLOCK),
@@ -33,9 +34,9 @@ public class OperationsController {
         this.db = db;
     }
 
-    record Employee(long id, String name, int wage, Long gradeId) {}
+    record Employee(long id, String name, int wage, Long gradeId, LocalDate hiredOn, String employment, int initialWage) {}
     record EmployeeInput(@NotBlank @Size(max = 30) String name, @Positive Integer wage, @Positive Long gradeId,
-                         @Valid InitialShift schedule) {}
+                         LocalDate hiredOn, LocalDate wageFrom, @Valid InitialShift schedule) {}
     record InitialShift(@NotNull LocalDate date,
         @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
         @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String end,
@@ -176,15 +177,16 @@ public class OperationsController {
 
     @GetMapping("/staff")
     public List<Employee> employees() {
-        return db.query("SELECT id, name, wage, grade_id FROM employees ORDER BY id", EMPLOYEE);
+        return db.query("SELECT * FROM employee_profile ORDER BY id", EMPLOYEE);
     }
 
     @PostMapping("/staff")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Employee createEmployee(@Valid @RequestBody EmployeeInput input) {
-        Employee person = db.queryForObject("INSERT INTO employees(name, wage, grade_id) VALUES (?, ?, ?) RETURNING id, name, wage, grade_id",
-            EMPLOYEE, input.name().strip(), employeeWage(input), input.gradeId());
+        long id = db.queryForObject("INSERT INTO employees(name, wage, grade_id, hired_on) VALUES (?, ?, ?, ?) RETURNING id",
+            Long.class, input.name().strip(), employeeWage(input), input.gradeId(), input.hiredOn());
+        Employee person = profile(id);
         access.register(person.id(), person.name());
         InitialShift s = input.schedule();
         if (s != null && s.dates() != null) {
@@ -197,10 +199,75 @@ public class OperationsController {
     @PutMapping("/staff/{id}")
     @Transactional
     public Employee updateEmployee(@PathVariable long id, @Valid @RequestBody EmployeeInput input) {
-        Employee person = required(db.query("UPDATE employees SET name = ?, wage = ?, grade_id = ? WHERE id = ? RETURNING id, name, wage, grade_id",
-            EMPLOYEE, input.name().strip(), employeeWage(input), input.gradeId(), id), "직원을 찾을 수 없습니다.");
+        currentWage(id); // Lock before reading rates, shifts and employment history.
+        Employee before = profile(id);
+        int wage = employeeWage(input);
+        if (input.wageFrom() == null && wage != before.wage())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "시급 적용 시작일을 지정해 주세요. 현재 시급이 변경됐다면 새로고침해 주세요.");
+        LocalDate hire = input.hiredOn() == null ? before.hiredOn() : input.hiredOn();
+        if (hire != null && Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM staff_history WHERE staff_id=? AND effective_on<?)", Boolean.class,id,hire)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "입사일 이전의 변경 이력이 있습니다.");
+        db.update("UPDATE employees SET name=?, grade_id=?, hired_on=? WHERE id=?",
+            input.name().strip(), input.gradeId(), hire, id);
+        checkEmployment(id);
+        if (input.wageFrom() != null) {
+            LocalDate from = input.wageFrom();
+            if (hire != null && from.isBefore(hire))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "입사일 이전에는 시급을 적용할 수 없습니다.");
+            db.update("""
+                INSERT INTO staff_history(staff_id,kind,effective_on,wage,prior_wage)
+                VALUES (?,'WAGE',?,?,staff_rate(?,?))
+                """,id,from,wage,id,from);
+            db.update("""
+                UPDATE shifts SET wage=? WHERE staff_id=? AND work_date>=? AND wage<>?
+                AND work_date < COALESCE((SELECT min(effective_on) FROM staff_history
+                    WHERE staff_id=? AND kind='WAGE' AND effective_on>?), 'infinity'::date)
+                """,wage,id,from,wage,id,from);
+        }
+        Employee person = profile(id);
         access.rename(id,person.name());
         return person;
+    }
+
+    private Employee profile(long id) {
+        return required(db.query("SELECT * FROM employee_profile WHERE id=?", EMPLOYEE,id), "직원을 찾을 수 없습니다.");
+    }
+
+    private void checkEmployment(long id) {
+        var conflict = db.queryForList("""
+            SELECT work_date FROM shifts WHERE staff_id=? AND staff_status(staff_id,work_date)<>'ACTIVE'
+            ORDER BY work_date LIMIT 1
+            """, LocalDate.class,id);
+        if (!conflict.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,
+            conflict.get(0)+" 근무가 재직 기간 밖에 있습니다. 일정을 먼저 확인해 주세요.");
+    }
+
+    enum Employment { ACTIVE, LEAVE, LEFT }
+    record EmploymentInput(@NotNull Employment status, @NotNull LocalDate effectiveOn) {}
+    record History(long id, long staffId, String kind, LocalDate effectiveOn, Integer priorWage, Integer wage) {}
+
+    @GetMapping("/staff-history")
+    public List<History> history() {
+        return db.query("SELECT * FROM staff_history ORDER BY effective_on DESC, id DESC", (r,i) ->
+            new History(r.getLong("id"), r.getLong("staff_id"), r.getString("kind"),
+                r.getObject("effective_on", LocalDate.class), r.getObject("prior_wage",Integer.class),
+                r.getObject("wage",Integer.class)));
+    }
+
+    @PostMapping("/staff/{id}/employment")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void employment(@PathVariable long id, @Valid @RequestBody EmploymentInput input) {
+        currentWage(id);
+        LocalDate date = input.effectiveOn();
+        String previous = db.queryForObject("SELECT staff_status(?,?)", String.class,id,date);
+        if ("BEFORE".equals(previous) || input.status().name().equals(previous)
+                || ("LEFT".equals(previous) && input.status()==Employment.LEAVE))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "해당 날짜의 재직 상태와 변경 내용을 확인해 주세요.");
+        db.update("INSERT INTO staff_history(staff_id, kind, effective_on) VALUES (?,?,?)",id,input.status().name(),date);
+        checkEmployment(id);
+        db.update("UPDATE accounts SET password_version=password_version+1 WHERE employee_id=?",id);
     }
 
     @DeleteMapping("/staff/{id}")
@@ -319,7 +386,7 @@ public class OperationsController {
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PayrollRow personalPayroll(java.security.Principal principal, @RequestParam YearMonth month) {
         Employee person = required(db.query("""
-            SELECT e.id, e.name, e.wage, e.grade_id FROM employees e JOIN accounts a ON a.employee_id = e.id
+            SELECT e.* FROM employee_profile e JOIN accounts a ON a.employee_id = e.id
             WHERE a.username = ? AND a.role = 'EMPLOYEE'
             """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
         return summarize(person, settled(month, person.id()));
@@ -372,8 +439,8 @@ public class OperationsController {
     }
 
     private int currentWage(long id) {
-        return required(db.query("SELECT id, name, wage, grade_id FROM employees WHERE id = ? FOR UPDATE", EMPLOYEE, id),
-            "직원을 찾을 수 없습니다.").wage();
+        return required(db.query("SELECT wage FROM employees WHERE id = ? FOR UPDATE", (rs,i) -> rs.getInt(1), id),
+            "직원을 찾을 수 없습니다.");
     }
 
     private static <T> T required(List<T> values, String detail) {

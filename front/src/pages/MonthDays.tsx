@@ -2,7 +2,8 @@ import { InputSwitch, useDirect } from '../InputOptions'
 import { useState } from 'react'
 import { dateKey } from '../operations'
 
-export const weekdays = ['일','월','화','수','목','금','토']
+import { ShiftPresets, weekdays } from './ShiftPresets'
+export { weekdays }
 export function MonthDays({ dates, onChange, initial }: {
   dates: string[]; onChange: (dates: string[]) => void; initial: string
 }) {
@@ -34,6 +35,14 @@ export function MonthDays({ dates, onChange, initial }: {
     keys.forEach(key => remove ? selected.delete(key) : selected.add(key))
     onChange([...selected].sort())
   }
+  const mask = weekdays.reduce((bits,_,i) => days.filter(d => d.getDay() === i)
+    .every(d => selected.has(dateKey(d))) ? bits | (1 << i) : bits, 0)
+  function applyWeek(mask: number) {
+    reset()
+    const otherMonths = dates.filter(d => !d.startsWith(month+'-'))
+    const matching = days.filter(d => mask & (1 << d.getDay())).map(dateKey)
+    onChange([...otherMonths, ...matching].sort())
+  }
   return <div className="date-pick">
     <InputSwitch title="근무일" direct={mode.direct} choose={next=>{reset();mode.choose(next)}}/>
     <div className="line">
@@ -41,6 +50,8 @@ export function MonthDays({ dates, onChange, initial }: {
       <strong>{y}년 {m}월</strong>
       <button type="button" disabled={invalid} aria-label="선택 달력 다음 달" onClick={() => setMonth(dateKey(new Date(y,m,1)).slice(0,7))}>›</button>
     </div>
+    <ShiftPresets kind="days" mask={days.some(d => selected.has(dateKey(d)) && !(mask & (1 << d.getDay()))) ? 0 : mask}
+      apply={applyWeek} hint={m+'월 선택만 바뀝니다. 적용 후 날짜를 개별 조정할 수 있어요.'}/>
     {mode.direct ? <div className="date-text">
       <label>{m}월 근무일 직접 입력
         <input type="text" value={raw ?? listed} placeholder="1, 3, 5-8, 22" autoComplete="off"

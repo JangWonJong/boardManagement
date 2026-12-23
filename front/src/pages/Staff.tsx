@@ -1,22 +1,29 @@
+import { EmploymentHistory, statusLabel } from './EmploymentHistory'
+import { ShiftPresets } from './ShiftPresets'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useRef, useState, type FormEvent } from 'react'
 import { PayGrades } from './PayGrades'
 import { MonthDays } from './MonthDays'
 import { CalendarDays, Coins, UserPlus } from 'lucide-react'
 import { ManagementActions } from './ManagementActions'
-import { dateKey, isDemo, money, shiftLength, useOperations, type Employee } from '../operations'
+import { dateKey, isDemo, money, storeToday, shiftLength, useOperations, type Employee } from '../operations'
 
-const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0 }
+const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0, hiredOn:'', wageFrom:'', scheduleRate:false }
 const firstShift = () => ({ dates: [] as string[], start: '17:00', end: '23:00', breakMinutes: '0' })
 
 export function Staff() {
   const modeTime = useDirect('time')
   const [schedule, setSchedule] = useState<ReturnType<typeof firstShift>>()
-  const { staff, shifts, grades, mutate, loading } = useOperations()
+  const { staff, shifts, grades, history, mutate, loading } = useOperations()
   const [draft, setDraft] = useState(emptyStaff)
   const [message, setMessage] = useState('')
 
   const selectedGrade = grades.find(g => g.id === draft.gradeId)
+  const original = staff.find(person => person.id === draft.id)
+  const changeRate = !!original && (original.wage !== Number(draft.wage) || draft.scheduleRate)
+  const nextRate = history.filter(h=>h.staffId===draft.id && h.kind==='WAGE' && h.effectiveOn>draft.wageFrom).at(-1)
+  const affected = shifts.filter(s=>s.staffId===draft.id && s.date>=draft.wageFrom &&
+    (!nextRate || s.date<nextRate.effectiveOn) && s.wage!==Number(draft.wage))
   const nameInput = useRef<HTMLInputElement>(null)
 
   function focusForm() {
@@ -27,7 +34,7 @@ export function Staff() {
   function edit(person: Employee) {
     setMessage('')
     setSchedule(undefined)
-    setDraft({ ...person, gradeId: person.gradeId ?? 0, wage: String(person.wage) })
+    setDraft({ ...emptyStaff, id:person.id, name:person.name, hiredOn:person.hiredOn ?? '', wageFrom:storeToday(), gradeId: person.gradeId ?? 0, wage: String(person.wage) })
     focusForm()
   }
 
@@ -47,10 +54,12 @@ export function Staff() {
       setMessage('근무일을 1~300일 선택해 주세요.')
       return
     }
+    if (changeRate && affected.length && !window.confirm(draft.wageFrom+'부터 등록된 근무 '+affected.length+'건의 시급과 예상 급여가 바뀝니다. 저장할까요?')) return
     const initial = schedule && { ...schedule, date:schedule.dates[0], breakMinutes: Number(schedule.breakMinutes) }
     setMessage('저장 중…')
-    const error = await mutate(draft.id ? '/staff/' + draft.id : '/staff', draft.id ? 'PUT' : 'POST', { name, wage, gradeId: draft.gradeId || null, schedule: initial })
+    const error = await mutate(draft.id ? '/staff/' + draft.id : '/staff', draft.id ? 'PUT' : 'POST', { name, wage, gradeId: draft.gradeId || null, hiredOn:draft.hiredOn || null, wageFrom:changeRate ? draft.wageFrom : null, schedule: initial })
     setMessage(error || (schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.'))
+    if (!error && changeRate) setMessage(draft.wageFrom+'부터 적용되는 시급을 저장했습니다.')
     if (!error) setSchedule(undefined)
     if (!error) setDraft(emptyStaff)
   }
@@ -79,19 +88,24 @@ export function Staff() {
         { title: '근무표 보기', hint: '직원별 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
         { title: '급여 확인', hint: '월별 예상 급여 보기', icon: Coins, tone: 'lavender', to: '/pay' },
       ]}/>
-      <section className="panel">
+      <section className="panel staff-list">
         <h3>직원 목록 · {staff.length}명</h3>
         {staff.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
         {staff.map(person => (
-          <div className="operation-row" key={person.id}>
+          <article key={person.id}>
+          <div className="operation-row">
             <div><strong>{person.name}</strong>
+              <span className="staff-badge" data-status={person.employment}>{statusLabel[person.employment ?? 'ACTIVE']}</span>
               {person.gradeId && <span className="grade-name">{grades.find(g => g.id === person.gradeId)?.name}</span>}
               <small>시급 {money(person.wage)} · 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
             <div className="operation-actions">
               <button type="button" className="secondary" onClick={() => edit(person)}>수정</button>
-              <button type="button" className="secondary destructive" onClick={() => remove(person)}>삭제</button>
+              {!shifts.some(s=>s.staffId===person.id) && !history.some(h=>h.staffId===person.id) &&
+                <button type="button" className="secondary destructive" onClick={() => remove(person)}>삭제</button>}
             </div>
           </div>
+          {!isDemo && <EmploymentHistory person={person}/>}
+          </article>
         ))}
       </section>
       {!isDemo && <PayGrades />}
@@ -100,6 +114,8 @@ export function Staff() {
         {!draft.id && !isDemo && <p className="muted">이름이 로그인 아이디가 됩니다. 공통 초기 비밀번호는 첫 로그인 후 변경하도록 안내해 주세요.</p>}
         <form className="operation-form" onSubmit={save}>
           <label>직원 이름 · 로그인 아이디<input ref={nameInput} required maxLength={30} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+          {!isDemo && <label>입사일 (선택)<input type="date" value={draft.hiredOn} required={!!original?.hiredOn}
+            onChange={e=>setDraft({...draft,hiredOn:e.target.value})}/></label>}
           {!isDemo && <label>직급
             <select value={draft.gradeId} onChange={event => {
               const grade = grades.find(g => g.id === Number(event.target.value))
@@ -118,11 +134,24 @@ export function Staff() {
                 <button type="button" className="secondary" onClick={() => setDraft({ ...draft, wage: String(selectedGrade.wage) })}>기본 시급 적용</button>
               </>}
           </div>}
-          {!!draft.id && <small className="muted">변경한 시급은 새로 등록하는 근무부터 적용됩니다.</small>}
+          {original && !isDemo && <div className="wage-period">
+            <strong>현재 시급 {money(original.wage)}</strong>
+            {original.wage===Number(draft.wage) && <label className="operation-checkbox">
+              <input type="checkbox" checked={draft.scheduleRate} onChange={e=>setDraft({...draft,scheduleRate:e.target.checked})}/>
+              현재 금액으로 적용일 지정 또는 예약 정정
+            </label>}
+            {changeRate && <>
+              <label>시급 적용 시작일<input type="date" required min={draft.hiredOn || undefined} value={draft.wageFrom}
+                onChange={e=>setDraft({...draft,wageFrom:e.target.value})}/></label>
+              {draft.wageFrom && <small>{draft.wageFrom}부터 {nextRate ? nextRate.effectiveOn+' 전날까지' : '다음 시급 변경 전까지'} · 기존 근무 {affected.length}건 재계산</small>}
+              <small>출근일 기준으로 승인된 근무에도 반영됩니다. 같은 날짜로 다시 저장하면 이전 금액이 이력에 남습니다.</small>
+            </>}
+          </div>}
           {!draft.id && !isDemo && <div className="initial-shift">
             <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => setSchedule(e.target.checked ? firstShift() : undefined)} />근무 일정도 함께 등록</label>
             {schedule && <>
               <MonthDays initial={dateKey(new Date())} dates={schedule.dates} onChange={dates=>setSchedule({...schedule,dates})}/>
+              <ShiftPresets kind="time" value={schedule} apply={hours => setSchedule({...schedule, ...hours})}/>
               <TimeSwitch {...modeTime}/>
               <div className="shift-fields clock-fields">
                 <Clocks direct={modeTime.direct} times={schedule} update={part=>setSchedule({...schedule,...part})}/>

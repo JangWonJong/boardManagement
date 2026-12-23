@@ -1,4 +1,6 @@
-import { FormTimes, FormBreak } from '../InputOptions'
+import { employmentOn, wageOn } from '../operations'
+import { Clocks, Quantity, TimeSwitch, useDirect } from '../InputOptions'
+import { ShiftPresets } from './ShiftPresets'
 import { useState, type FormEvent } from 'react'
 import { Download, FileSpreadsheet, X } from 'lucide-react'
 import type { Preview } from './Planner'
@@ -46,16 +48,25 @@ function problems(rows: Row[], saved: Shift[]) {
 }
 
 export function BatchSchedule({ selected, close, preview, person }: {selected: string; preview:Preview; person:number; close: (date?:string, count?:number)=>void}) {
-  const { staff, shifts, mutate, loading } = useOperations()
+  const { staff, shifts, history, mutate, loading } = useOperations()
+  const mode = useDirect('time')
+  const [times,setTimes] = useState({start: preview.copy?.start ?? '18:00', end: preview.copy?.end ?? '23:00',
+    breakMinutes: String(preview.copy?.breakMinutes ?? 0)})
   const [dates,setDates] = useState<string[]>([])
   const [rows,setRows] = useState<Row[]>(preview.rows)
   const [message,setMessage] = useState('')
   const [fileStatus,setFileStatus] = useState('')
   const [busy,setBusy] = useState(false)
   const {errors,duplicates} = problems(rows,shifts)
+  const estimate = rows.reduce((total,r,i)=>{
+    const employee = staff.find(s=>s.id===r.staffId)
+    if (!employee || employmentOn(employee,history,r.date)!=='ACTIVE') {
+      errors[i] ||= '재직 기간을 확인해 주세요.'
+      return total
+    }
+    return errors[i] ? total : total+Math.round((shiftLength(r.start,r.end)-r.breakMinutes)*wageOn(employee,history,r.date)/60)
+  },0)
   const invalid = errors.filter(Boolean).length
-  const wages = new Map(staff.map(s=>[s.id,s.wage]))
-  const estimate = rows.reduce((total,r,i)=>errors[i]?total:total+Math.round((shiftLength(r.start,r.end)-r.breakMinutes)*(wages.get(r.staffId)??0)/60),0)
   const locked = busy || loading
   const append = (next:Row[], manual=false) => {
     if(rows.length+next.length>300) {setMessage('한 번에 최대 300건까지 등록할 수 있습니다.');return}
@@ -112,8 +123,12 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
       <form className="operation-form" onSubmit={add}>
         <label>직원<select name="person" defaultValue={preview.copy?.staffId || person || staff[0]?.id} required>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <MonthDays dates={dates} onChange={setDates} initial={selected}/>
-        <FormTimes start={preview.copy?.start ?? '18:00'} end={preview.copy?.end ?? '23:00'}/>
-        <FormBreak minutes={preview.copy?.breakMinutes ?? 0}/>
+        <ShiftPresets kind="time" value={times} apply={setTimes}/>
+        <TimeSwitch {...mode}/>
+        <div className="operation-fields clock-fields">
+          <Clocks direct={mode.direct} times={times} update={part=>setTimes({...times,...part})} named/>
+        </div>
+        <Quantity name="break" value={times.breakMinutes} change={breakMinutes=>setTimes({...times,breakMinutes})}/>
         <small>퇴근이 출근보다 이르거나 같으면 다음 날 퇴근으로 계산합니다.</small>
         <button className="secondary" disabled={locked || !dates.length}>{dates.length ? '선택한 '+dates.length+'일을 목록에 추가' : '날짜를 선택해 주세요'}</button>
       </form>
