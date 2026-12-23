@@ -78,14 +78,35 @@ export function FormTimes({start,end,actual=false}:Pair & {actual?:boolean}){
   </>
 }
 
+export function WageInput({ value, change, name }: { value:string; change:(v:string)=>void; name?:string }) {
+  const [editing,setEditing] = useState(false)
+  const digits = /^[0-9]+$/.test(value)
+  const valid = digits && Number(value)>0 && Number(value)<=2147483647
+  const formatted = valid ? Number(value).toLocaleString('ko-KR') : value
+  return <input type="text" required inputMode="numeric" autoComplete="off"
+    value={editing ? value : formatted}
+    ref={el=>el?.setCustomValidity(!value || valid ? '' : '1원 이상 2,147,483,647원 이하의 정수로 입력해 주세요.')}
+    aria-invalid={!!value && !valid}
+    onFocus={e=>e.currentTarget.select()}
+    onBlur={()=>setEditing(false)}
+    onChange={e=>{
+      setEditing(true)
+      const raw=e.target.value.trim()
+      const pasted=(e.nativeEvent as InputEvent).inputType==='insertFromPaste'
+      const amount = !editing && !pasted ? raw.replaceAll(',','') : raw
+      change(/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)\s*원?$/.test(amount) ? amount.replace(/[^0-9]/g,'') : amount)
+    }} name={name}/>
+}
+
 type QuantityProps = { value:string; change:(value:string)=>void; wages?:number[]; name?:string; compact?:boolean }
 export function Quantity({value,change,wages,name,compact}:QuantityProps) {
   const label=wages?'시급 (원)':'휴게시간 (분)'
   const choices = wages ? [...new Set([...wages,11000,12000,13000])].slice(0,4) : [0,15,30,45,60]
   return <div className="entry-number">
     <label>{label}
-      <input name={name} type="number" inputMode="numeric" required min={wages?1:0} max={wages?2147483647:1439}
-        step={1} value={value} onChange={e=>change(e.target.value)}/>
+      {wages ? <WageInput name={name} value={value} change={change}/> :
+        <input name={name} type="number" inputMode="numeric" required min={0} max={1439}
+          onFocus={e=>e.currentTarget.select()} step={1} value={value} onChange={e=>change(e.target.value)}/>}
     </label>
     {compact ? <select value="" aria-label="휴게시간 빠른 선택" onChange={e=>change(e.target.value)}>
       <option value="" disabled>빠른 선택</option>

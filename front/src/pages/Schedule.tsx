@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { employmentOn } from '../operations'
 import { ShiftPresets } from './ShiftPresets'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
@@ -13,6 +14,7 @@ const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes
 
 export function Schedule() {
   const { staff, shifts, mutate, loading, history } = useOperations()
+  const { ask,toast } = useFeedback()
   const modeTime = useDirect('time')
   const [date, setDate] = useState(() => new Date())
   const [draft, setDraft] = useState(initial)
@@ -45,7 +47,9 @@ export function Schedule() {
   }
   function closeMode(text=''){
     setMode(undefined)
-    setMessage(text)
+    const [summary, ...instructions] = text.split('. ')
+    setMessage(instructions.join('. '))
+    if (summary) toast(summary)
   }
   const names = new Map(staff.map(s => [s.id,s.name]))
   const today = dateKey(new Date())
@@ -80,7 +84,8 @@ export function Schedule() {
     const error = await mutate(draft.id ? '/shifts/' + draft.id : '/shifts', draft.id ? 'PUT' : 'POST', {
       staffId, date: selected, start: draft.start, end: draft.end, breakMinutes,
     })
-    setMessage(error || '근무 일정을 저장했습니다.')
+    setMessage(error)
+    if (!error) toast('근무 일정을 저장했습니다.')
     if (!error) {
       if(person && staffId!==person) setPerson(0)
       setDraft({...initial,staffId:person && staffId===person ? String(person):''})
@@ -88,11 +93,13 @@ export function Schedule() {
   }
 
   async function remove(shift: Shift) {
-    if (!window.confirm('이 근무 일정을 삭제할까요?')) return
+    if (!await ask({title:'근무 일정을 삭제할까요?', action:'일정 삭제', danger:true,
+      detail:names.get(shift.staffId)+' · '+shift.date+' · '+shift.start+'–'+shift.end+'\n이 근무는 급여 집계에서도 제외됩니다.'})) return
     setMessage('저장 중…')
     const error = await mutate('/shifts/' + shift.id, 'DELETE')
     if (!error && draft.id === shift.id) setDraft(initial)
-    setMessage(error || '근무 일정을 삭제했습니다.')
+    setMessage(error)
+    if (!error) toast('근무 일정을 삭제했습니다.')
   }
 
   const busy = loading || fetching || !staff.length
@@ -132,7 +139,7 @@ export function Schedule() {
       {message && <p className="roster-status" role="status">{message}</p>}
       {preview && <BatchSchedule person={person} preview={preview} selected={selected} close={(day,count)=>{
         setPreview(undefined)
-        if(day) {setPerson(0);setDate(new Date(day+'T12:00:00'));setDraft(initial);setMessage(count+'건의 근무를 등록했습니다.')}
+        if(day) {setPerson(0);setDate(new Date(day+'T12:00:00'));setDraft(initial);setMessage('');toast(count+'건의 근무를 등록했습니다.')}
       }}/>}
       {!batch && <>
       <div className="schedule-layout" inert={fetching}>

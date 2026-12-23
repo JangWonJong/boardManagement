@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { useState } from 'react'
 import { employmentOn, money, storeToday, useOperations, type Employee } from '../operations'
 import './employment.css'
@@ -5,6 +6,7 @@ import './employment.css'
 export const statusLabel = { ACTIVE:'재직', LEAVE:'휴직', LEFT:'퇴사', BEFORE:'입사 예정' }
 
 export function EmploymentHistory({ person }: {person: Employee}) {
+  const { ask,toast } = useFeedback()
   const {history, shifts, loading, mutate} = useOperations()
   const [date, setDate] = useState(storeToday)
   const [action, setAction] = useState('')
@@ -18,9 +20,13 @@ export function EmploymentHistory({ person }: {person: Employee}) {
     ? [['ACTIVE','복직'],['LEFT','퇴사']] : [['LEAVE','휴직'],['LEFT','퇴사']]
   async function save() {
     const title = options.find(([key])=>key===action)?.[1]
-    if (!title || !date || !window.confirm(person.name+' · '+date+'부터 '+title+' 처리할까요?')) return
+    if (!title || !date || !await ask({
+      title:title+' 처리할까요?', action:title+' 처리', danger:action==='LEFT',
+      detail:person.name+' · '+date+'부터 '+(action==='ACTIVE'?'로그인과 근무 등록을 허용합니다.':'로그인과 근무 등록을 제한합니다. 기존 급여 기록은 유지됩니다.')
+    })) return
     const error = await mutate('/staff/'+person.id+'/employment','POST',{status:action,effectiveOn:date})
-    setMessage(error || date+' '+title+' 처리를 저장했습니다.')
+    setMessage(error)
+    if (!error) toast(date+' '+title+' 처리를 저장했습니다.')
     if (!error) setAction('')
   }
   return <details className="staff-log">

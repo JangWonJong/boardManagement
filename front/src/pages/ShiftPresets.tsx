@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Settings2, X } from 'lucide-react'
@@ -59,6 +60,7 @@ export function ShiftPresets(props: Props) {
 function PresetEditor({title, days, items, close}: {
   title: string; days: boolean; items: ShiftPreset[]; close: () => void
 }) {
+  const { ask } = useFeedback()
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(blank)
   const [busy, setBusy] = useState(false)
@@ -83,7 +85,7 @@ function PresetEditor({title, days, items, close}: {
     if (busy) return
     const name = draft.name.trim()
     if (remove) {
-      if (!confirm(draft.name+' 설정을 삭제할까요? 등록된 근무는 유지됩니다.')) return
+      if (!await ask({title:'설정을 삭제할까요?',detail:draft.name+' 설정만 삭제하고 등록된 근무는 유지합니다.',action:'설정 삭제',danger:true})) return
     } else {
       if (!name) return setStatus('이름을 입력해 주세요.')
       if (days && !draft.dayMask) return setStatus('요일을 하나 이상 선택해 주세요.')

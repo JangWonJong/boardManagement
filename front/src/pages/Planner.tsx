@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, dateKey, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
@@ -45,6 +46,7 @@ export function generate(month:string, source:Weekly[] | Shift[], saved:Shift[],
 }
 
 export function PatternEditor({person,close}:{person:number;close:(text?:string)=>void}){
+  const { ask } = useFeedback()
   const modeTime=useDirect('time')
   const {staff}=useOperations()
   const [id,setId]=useState(person||staff[0].id)
@@ -60,12 +62,12 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
     return ()=>{active=false}
   },[id])
   const change=(next:Weekly[])=>{setDays(next);setDirty(true);setError('')}
-  const discard=()=>!dirty || confirm('변경한 요일과 시간을 저장하지 않고 나갈까요?')
+  const discard=()=>!dirty || ask({title:'수정을 그만둘까요?',detail:'변경한 요일과 시간이 저장되지 않습니다.',action:'저장 없이 이동',danger:true})
   async function save(e:FormEvent){
     e.preventDefault()
     if(pending || !dirty) return
     if(days.some(d=>shiftLength(d.start,d.end)<=d.breakMinutes)) return setError('휴게시간은 근무시간보다 짧아야 합니다.')
-    if(!days.length && !confirm('이 직원의 정기 근무 설정을 지울까요? 기존 일정은 유지됩니다.')) return
+    if(!days.length && !await ask({title:'정기 근무를 지울까요?',detail:'기존 일정은 유지됩니다.',action:'설정 삭제',danger:true})) return
     setPending(true)
     try{
       await api('/patterns/'+id,'PUT',{days:days.map(({weekday,start,end,breakMinutes})=>({weekday,start,end,breakMinutes}))})
@@ -73,12 +75,13 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
     }catch(err){setError(err instanceof Error?err.message:'저장 실패');setPending(false)}
   }
   return <section className="panel planner">
-    <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty} onClick={()=>{if(discard())close()}}>닫기</button></div>
+    <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty} onClick={async ()=>{if(await discard())close()}}>닫기</button></div>
     <p className="muted">직원별로 매주 일할 요일과 시간을 정해 두세요. 저장 후 ‘근무표 만들기’에서 달력에 추가할 수 있습니다.</p>
     <form className="operation-form" onSubmit={save}>
-      <label>직원<select value={id} disabled={pending} onChange={e=>{
-        if(!discard()) return
-        setDirty(false);setPending(true);setDays([]);setError('');setId(Number(e.target.value))
+      <label>직원<select value={id} disabled={pending} onChange={async e=>{
+        const nextId=Number(e.target.value)
+        if(!await discard()) return
+        setDirty(false);setPending(true);setDays([]);setError('');setId(nextId)
       }}>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <ShiftPresets kind="days" disabled={pending} mask={days.reduce((mask,d) => mask | (1 << d.weekday),0)}
         hint="같은 요일의 시간은 유지됩니다. 새 요일은 마지막으로 선택한 시간을 사용합니다."
@@ -109,6 +112,7 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
 }
 
 export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(message?:string)=>void}){
+  const { ask } = useFeedback()
   const modeTime=useDirect('time')
   const {staff,mutate,loading}=useOperations()
   const [selection,setSelection]=useState<number[]>([])
@@ -121,7 +125,9 @@ export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(me
   async function submit(action:'UPDATE'|'DELETE'){
     if(!chosen.length || loading || chosen.length>300) return
     const verb=action==='DELETE'?'삭제':'시간 변경'
-    if(!confirm(month+' 선택한 근무 '+chosen.length+'건을 '+verb+'할까요?'+(action==='DELETE'?' 삭제 후에는 복구할 수 없습니다.':''))) return
+    if(!await ask({title:'근무 '+chosen.length+'건 '+verb, action:verb, danger:action==='DELETE',
+      detail:month+' · '+(action==='DELETE'?'삭제 후에는 복구할 수 없습니다.':time.start+'–'+time.end+' · 휴게 '+time.breakMinutes+'분으로 일괄 변경합니다.')
+    })) return
     const err=await mutate('/shifts/selection','POST',{action,rows:chosen,...(action==='UPDATE'?time:{})})
     if(err) setError(err)
     else close(chosen.length+'건 '+verb+' 완료')

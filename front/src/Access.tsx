@@ -1,3 +1,4 @@
+import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Dice5 } from 'lucide-react'
 import { api, dateKey, hours, isDemo, money, setCsrf, shiftPay, type PayrollRow } from './operations'
@@ -19,12 +20,13 @@ async function session(): Promise<Session> {
 }
 
 export function AccountBar({ employee = false }) {
+  const { toast } = useFeedback()
   async function logout() {
     try {
       if (isDemo) sessionStorage.removeItem(demoKey)
       else await api('/logout', 'POST')
       location.replace(base)
-    } catch { alert('로그아웃에 실패했습니다. 연결을 확인해 주세요.') }
+    } catch { toast('로그아웃에 실패했습니다. 연결을 확인해 주세요.',true) }
   }
   return <div className="account-bar">
     <strong>{employee ? '직원' : '사장님'}{isDemo && ' · 체험용'}</strong>

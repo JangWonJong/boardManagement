@@ -1,9 +1,12 @@
+import { WageInput } from '../InputOptions'
+import { useFeedback } from '../Feedback'
 import { useRef, useState, type FormEvent } from 'react'
 import { money, useOperations, type PayGrade } from '../operations'
 
 const emptyGrade = { id: 0, name: '', wage: '' }
 
 export function PayGrades() {
+  const { toast } = useFeedback()
   const { grades, staff, mutate, loading } = useOperations()
   const [draft, setDraft] = useState(emptyGrade)
   const [message, setMessage] = useState('')
@@ -25,7 +28,8 @@ export function PayGrades() {
     const error = await mutate(draft.id ? '/grades/' + draft.id : '/grades', draft.id ? 'PUT' : 'POST',
       { name, wage: Number(draft.wage) })
     if (error) return setMessage(error)
-    setMessage(name + ' 기본 시급을 저장했습니다.')
+    setMessage('')
+    toast(name + ' 기본 시급을 저장했습니다.')
     setDraft(emptyGrade)
   }
 
@@ -44,8 +48,7 @@ export function PayGrades() {
       <form className="operation-form grade-form" onSubmit={save}>
         <label>직급명<input required ref={nameInput} maxLength={30} placeholder="예: 매니저" value={draft.name}
           onChange={e => setDraft({...draft, name:e.target.value})}/></label>
-        <label>기본 시급 (원)<input type="number" inputMode="numeric" min={1} max={2147483647} required value={draft.wage}
-          onChange={e => setDraft({...draft, wage:e.target.value})}/></label>
+        <label>기본 시급 (원)<WageInput value={draft.wage} change={wage=>setDraft({...draft,wage})}/></label>
         <div className="operation-actions">
           <button className="operation-primary" disabled={loading}>{draft.id ? '직급 변경 저장' : '직급 등록'}</button>
           {!!draft.id && <button className="secondary" type="button" onClick={() => edit()}>취소</button>}

@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { employmentOn, wageOn } from '../operations'
 import { Clocks, Quantity, TimeSwitch, useDirect } from '../InputOptions'
 import { ShiftPresets } from './ShiftPresets'
@@ -48,6 +49,7 @@ function problems(rows: Row[], saved: Shift[]) {
 }
 
 export function BatchSchedule({ selected, close, preview, person }: {selected: string; preview:Preview; person:number; close: (date?:string, count?:number)=>void}) {
+  const { ask } = useFeedback()
   const { staff, shifts, history, mutate, loading } = useOperations()
   const mode = useDirect('time')
   const [times,setTimes] = useState({start: preview.copy?.start ?? '18:00', end: preview.copy?.end ?? '23:00',
@@ -108,7 +110,9 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
   }
   return <section className="panel batch">
     <div className="line"><h3>{preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜 등록 · 엑셀'}</h3>
-      <button className="secondary" disabled={locked} onClick={()=>{if((!rows.length && !dates.length) || confirm('작성한 목록을 저장하지 않고 닫을까요?')) close()}}>닫기</button>
+      <button className="secondary" disabled={locked} onClick={async ()=>{if((!rows.length && !dates.length) || await ask({
+          title:'작성을 그만둘까요?',detail:'목록 '+rows.length+'건과 선택한 날짜 '+dates.length+'일이 저장되지 않습니다.',action:'저장 없이 닫기',danger:true
+        })) close()}}>닫기</button>
     </div>
     {preview.note && <p className="roster-status">{preview.note}</p>}
     <div className="excel-tools">

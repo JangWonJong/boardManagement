@@ -1,3 +1,4 @@
+import { useFeedback } from './Feedback'
 import { FormTimes, Reason } from './InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, money, type PaidShift } from './operations'
@@ -14,6 +15,7 @@ function interval(start: string, end: string) {
 }
 
 export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refresh: () => void}) {
+  const { ask,toast } = useFeedback()
   const employee = entries !== undefined
   const path = employee ? '/me/work-changes' : '/work-changes'
   const [rows, setRows] = useState<Change[]>([])
@@ -44,6 +46,8 @@ export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refres
     setBusy(true)
     try {
       await api(path + suffix, 'POST', data)
+      toast(suffix.endsWith('/approve') ? '근무 변경을 승인했습니다.' : suffix.endsWith('/reject') ? '근무 변경을 반려했습니다.' :
+        suffix.endsWith('/cancel') ? '신청을 취소했습니다.' : '근무 변경을 신청했습니다.')
       reload()
     } catch (e) {
       setError(e instanceof Error ? e.message : '저장에 실패했습니다.')
@@ -84,8 +88,8 @@ export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refres
       {c.status === 'PENDING' && (employee ?
         <button disabled={busy} onClick={() => save('/'+c.id+'/cancel')}>신청 취소</button> :
         <div className="line">
-          <button disabled={busy} onClick={() => {
-            const note = window.prompt('반려 사유를 입력해 주세요.')?.trim()
+          <button disabled={busy} onClick={async () => {
+            const note = await ask({title:'근무 변경 반려',detail:c.requestedBy+' · '+c.requestedStart.slice(0,10),action:'반려하기',reason:true,danger:true})
             if (note) void save('/'+c.id+'/reject',{note})
           }}>반려</button>
           <button disabled={busy} onClick={() => save('/'+c.id+'/approve')}>승인</button>

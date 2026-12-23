@@ -1,3 +1,4 @@
+import { useFeedback } from '../Feedback'
 import { EmploymentHistory, statusLabel } from './EmploymentHistory'
 import { ShiftPresets } from './ShiftPresets'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
@@ -12,6 +13,7 @@ const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0, hiredOn:'', wageFrom
 const firstShift = () => ({ dates: [] as string[], start: '17:00', end: '23:00', breakMinutes: '0' })
 
 export function Staff() {
+  const { ask,toast } = useFeedback()
   const modeTime = useDirect('time')
   const [schedule, setSchedule] = useState<ReturnType<typeof firstShift>>()
   const { staff, shifts, grades, history, mutate, loading } = useOperations()
@@ -54,22 +56,27 @@ export function Staff() {
       setMessage('근무일을 1~300일 선택해 주세요.')
       return
     }
-    if (changeRate && affected.length && !window.confirm(draft.wageFrom+'부터 등록된 근무 '+affected.length+'건의 시급과 예상 급여가 바뀝니다. 저장할까요?')) return
+    if (changeRate && affected.length && !await ask({
+      title:'시급을 변경할까요?', action:'시급 변경',
+      detail:name+' · '+money(original!.wage)+' → '+money(wage)+'\n'+draft.wageFrom+'부터 등록된 근무 '+affected.length+'건의 예상 급여를 다시 계산합니다.'
+    })) return
     const initial = schedule && { ...schedule, date:schedule.dates[0], breakMinutes: Number(schedule.breakMinutes) }
     setMessage('저장 중…')
     const error = await mutate(draft.id ? '/staff/' + draft.id : '/staff', draft.id ? 'PUT' : 'POST', { name, wage, gradeId: draft.gradeId || null, hiredOn:draft.hiredOn || null, wageFrom:changeRate ? draft.wageFrom : null, schedule: initial })
-    setMessage(error || (schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.'))
-    if (!error && changeRate) setMessage(draft.wageFrom+'부터 적용되는 시급을 저장했습니다.')
+    setMessage(error)
+    if (!error) toast(changeRate ? draft.wageFrom+'부터 적용되는 시급을 저장했습니다.' :
+      schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.')
     if (!error) setSchedule(undefined)
     if (!error) setDraft(emptyStaff)
   }
 
   async function remove(person: Employee) {
-    if (!window.confirm(person.name + ' 직원을 삭제할까요?')) return
+    if (!await ask({title:'직원을 삭제할까요?',detail:person.name+' 직원의 계정도 함께 삭제됩니다.',action:'직원 삭제',danger:true})) return
     setMessage('저장 중…')
     const error = await mutate('/staff/' + person.id, 'DELETE')
     if (!error && draft.id === person.id) setDraft(emptyStaff)
-    setMessage(error || '직원을 삭제했습니다.')
+    setMessage(error)
+    if (!error) toast(person.name+' 직원을 삭제했습니다.')
   }
 
   return (
@@ -77,9 +84,9 @@ export function Staff() {
       <div className="line management-heading"><h2>직원 관리</h2></div>
       <ManagementActions label="직원 관리 작업" actions={[
         { title: '새 직원 등록', hint: isDemo ? '이름과 시급 입력' : '이름·시급과 첫 근무 입력', icon: UserPlus, tone: 'mint',
-          disabled: loading, onClick: () => {
+          disabled: loading, onClick: async () => {
             if (draft.id) {
-              if (!window.confirm('직원 정보 수정을 취소하고 새 직원을 등록할까요?')) return
+              if (!await ask({title:'새 직원을 등록할까요?',detail:'작성 중인 직원 정보 수정 내용은 저장되지 않습니다.',action:'새로 작성'})) return
               setDraft(emptyStaff)
             }
             setMessage('')

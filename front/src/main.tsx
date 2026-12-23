@@ -9,6 +9,7 @@ import { Sales } from './pages/Sales'
 import { isDemo, useOperationsStore } from './operations'
 import './styles.css'
 import './pages/roster.css'
+import { FeedbackProvider } from './Feedback'
 import { AccountBar, Access } from './Access'
 
 const primaryTabs = [
@@ -57,11 +58,11 @@ function ManagerLayout() {
 
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter basename={import.meta.env.BASE_URL}>
-    <Access><Routes>
+    <FeedbackProvider><Access><Routes>
       <Route element={<ManagerLayout />}>
         {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
         <Route path="*" element={<Navigate replace to="/" />} />
       </Route>
-    </Routes></Access>
+    </Routes></Access></FeedbackProvider>
   </BrowserRouter>,
 )
