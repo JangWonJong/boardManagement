@@ -84,7 +84,10 @@ class PayrollBook {
         if (current.closed()) throw conflict("이미 확정된 급여입니다.");
         if (current.pending()>0) throw conflict("승인 대기 중인 근무 변경을 먼저 검토해 주세요.");
         if (current.unfinished()>0) throw conflict("아직 끝나지 않은 근무가 있습니다.");
-        if (current.rows().stream().allMatch(row -> row.entries().isEmpty()))
+        if (current.rows().stream().anyMatch(row -> (!row.entries().isEmpty() || row.holiday()!=null)
+                && (row.holiday()==null || !row.holiday().ready())))
+            throw conflict("직원별 주휴수당 검토를 완료해 주세요.");
+        if (current.rows().stream().allMatch(row -> row.entries().isEmpty() && row.pay()==0))
             throw conflict("근무 기록이 없는 달은 확정할 수 없습니다.");
         if (current.revision()!=request.revision() || !current.rows().equals(request.rows()))
             throw conflict("검토한 내용이 변경되었습니다. 새로고침 후 다시 확인해 주세요.");
@@ -109,7 +112,7 @@ class PayrollBook {
         var active = db.queryForObject("""
             SELECT EXISTS (SELECT FROM payroll_closings c, jsonb_array_elements(c.statements) item
               WHERE c.id=? AND c.period=? AND c.reopened_at IS NULL
-              AND (item->'person'->>'id')::bigint=? AND jsonb_array_length(item->'entries')>0)
+              AND (item->'person'->>'id')::bigint=? AND (item->>'pay')::bigint>0)
             """, Boolean.class, request.revision(),month.atDay(1),request.staffId());
         if (!Boolean.TRUE.equals(active)) throw conflict("해당 직원의 확정된 급여가 없습니다.");
         var last = payments(request.revision()).stream().filter(p->p.staffId()==request.staffId()).findFirst();

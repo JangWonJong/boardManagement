@@ -3,10 +3,11 @@ import { EmploymentHistory, statusLabel } from './EmploymentHistory'
 import { ShiftPresets } from './ShiftPresets'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useRef, useState, type FormEvent } from 'react'
-import { PayGrades } from './PayGrades'
+import {Link} from 'react-router-dom'
+import {rateNotice,breakNotice,rates} from '../checks'
 import { MonthDays } from './MonthDays'
-import { CalendarDays, Coins, UserPlus } from 'lucide-react'
-import { ManagementActions } from './ManagementActions'
+import { ChevronDown, UserPlus } from 'lucide-react'
+
 import { dateKey, isDemo, money, storeToday, shiftLength, useOperations, type Employee } from '../operations'
 
 const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0, hiredOn:'', wageFrom:'', scheduleRate:false }
@@ -17,6 +18,7 @@ export function Staff() {
   const modeTime = useDirect('time')
   const [schedule, setSchedule] = useState<ReturnType<typeof firstShift>>()
   const { staff, shifts, grades, history, mutate, loading } = useOperations()
+  const [show,setShow]=useState(false)
   const [draft, setDraft] = useState(emptyStaff)
   const [message, setMessage] = useState('')
 
@@ -29,8 +31,11 @@ export function Staff() {
   const nameInput = useRef<HTMLInputElement>(null)
 
   function focusForm() {
+    setShow(true)
+    requestAnimationFrame(()=>{
     nameInput.current?.focus({ preventScroll: true })
     nameInput.current?.scrollIntoView({ block: 'center' })
+    })
   }
 
   function edit(person: Employee) {
@@ -66,7 +71,7 @@ export function Staff() {
     setMessage(error)
     if (!error) toast(changeRate ? draft.wageFrom+'부터 적용되는 시급을 저장했습니다.' :
       schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.')
-    if (!error) setSchedule(undefined)
+    if (!error) {setSchedule(undefined);setShow(false)}
     if (!error) setDraft(emptyStaff)
   }
 
@@ -81,30 +86,29 @@ export function Staff() {
 
   return (
     <>
-      <div className="line management-heading"><h2>직원 관리</h2></div>
-      <ManagementActions label="직원 관리 작업" actions={[
-        { title: '새 직원 등록', hint: isDemo ? '이름과 시급 입력' : '이름·시급과 첫 근무 입력', icon: UserPlus, tone: 'mint',
-          disabled: loading, onClick: async () => {
-            if (draft.id) {
-              if (!await ask({title:'새 직원을 등록할까요?',detail:'작성 중인 직원 정보 수정 내용은 저장되지 않습니다.',action:'새로 작성'})) return
-              setDraft(emptyStaff)
-            }
-            setMessage('')
-            focusForm()
-          } },
-        { title: '근무표 보기', hint: '직원별 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
-        { title: '급여 확인', hint: '월별 정산과 명세서', icon: Coins, tone: 'lavender', to: '/pay' },
-      ]}/>
+      <div className="line management-heading"><h2>직원 관리</h2>
+        <button className="operation-primary" disabled={loading} onClick={async()=>{
+          if(show && !await ask({title:'새 직원을 등록할까요?',detail:'작성 중인 내용은 저장되지 않습니다.',action:'새로 작성'})) return
+          setDraft(emptyStaff);setSchedule(undefined);setMessage('');focusForm()
+        }}><UserPlus size={16}/> 직원 등록</button>
+      </div>
+      {!show && message && <p role="status">{message}</p>}
       <section className="panel staff-list">
         <h3>직원 목록 · {staff.length}명</h3>
         {staff.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
         {staff.map(person => (
-          <article key={person.id}>
-          <div className="operation-row">
+          <article key={person.id}><details className="staff-entry">
+          <summary>
+            <span aria-hidden="true" className="staff-initial">{Array.from(person.name)[0]}</span>
             <div><strong>{person.name}</strong>
               <span className="staff-badge" data-status={person.employment}>{statusLabel[person.employment ?? 'ACTIVE']}</span>
               {person.gradeId && <span className="grade-name">{grades.find(g => g.id === person.gradeId)?.name}</span>}
-              <small>시급 {money(person.wage)} · 전체 기간 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
+              <small>시급 {money(person.wage)} · 전체 기간 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small>
+              <small className="check-note">{rateNotice(person,history,storeToday())}</small>
+            </div><ChevronDown size={18} aria-hidden="true"/></summary>
+          <div className="paper-tools">
+            <Link to={'/schedule?staff='+person.id}>근무표</Link>
+            <Link to={'/pay?staff='+person.id}>급여 내역</Link>
             <div className="operation-actions">
               <button type="button" className="secondary" onClick={() => edit(person)}>수정</button>
               {!shifts.some(s=>s.staffId===person.id) && !history.some(h=>h.staffId===person.id) &&
@@ -112,11 +116,11 @@ export function Staff() {
             </div>
           </div>
           {!isDemo && <EmploymentHistory person={person}/>}
-          </article>
+          </details></article>
         ))}
       </section>
-      {!isDemo && <PayGrades />}
-      <section className="panel">
+      {!isDemo && <Link to="/settings">직급별 시급 설정 →</Link>}
+      {show && <section className="panel">
         <h3>{draft.id ? '직원 정보 수정' : '직원 등록'}</h3>
         {!draft.id && !isDemo && <p className="muted">이름이 로그인 아이디가 됩니다. 공통 초기 비밀번호는 첫 로그인 후 변경하도록 안내해 주세요.</p>}
         <form className="operation-form" onSubmit={save}>
@@ -168,13 +172,15 @@ export function Staff() {
               <small className="muted">퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
             </>}
           </div>}
+          {schedule && <small className="check-note">{breakNotice(schedule)}</small>}
+          {draft.wage && Number(draft.wage)<rates[(draft.wageFrom||draft.hiredOn||storeToday()).slice(0,4)] && <small className="check-note">적용 연도의 최저시급보다 낮습니다. 시급을 확인하세요.</small>}
           <div className="operation-actions">
             <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '직원 등록'}</button>
-            {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(emptyStaff)}>취소</button>}
+            <button type="button" className="secondary" onClick={() => {setDraft(emptyStaff);setShow(false);setMessage('')}}>취소</button>
           </div>
         </form>
         <p className="muted" role="status">{message}</p>
-      </section>
+      </section>}
     </>
   )
 }

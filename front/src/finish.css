@@ -1,0 +1,255 @@
+/* Small illustrated mastheads keep the work surface clear below. */
+body {background:var(--paper) var(--grain)}
+.workspace-content .management-heading,.personal-heading {
+  position:relative;isolation:isolate;justify-content:flex-start;gap:24px;
+  min-height:116px;margin:-36px calc(-1 * var(--pad)) 24px;
+  padding:18px var(--pad);border-bottom:1px solid var(--line)
+}
+.management-heading::before,.personal-heading::before,.access-card::before {
+  content:"";position:absolute;inset:0 0 0 auto;z-index:-1;
+  width:min(47%,445px);background:url('./cafe-print.png') right 85%/cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 46%);mix-blend-mode:multiply
+}
+.management-heading h2,.personal-heading h1 {
+  color:var(--ink);font-size:clamp(27px,2.5vw,40px);letter-spacing:-.055em;line-height:1.25;margin:0
+}
+.app .management-heading :is(select,input) {border-radius:16px;background:#fffef9e8;border:1px solid #b9c9bd;color:var(--pine)}
+/* Keep blur on the outer surfaces, not every calendar cell. */
+.workspace:has(.management-heading),.personal {
+  background-image:radial-gradient(ellipse 54% 460px at 92% 260px,#bcdac759,transparent),
+    radial-gradient(ellipse 48% 500px at 4% 420px,#f4cb8738,transparent),var(--grain)
+}
+.app .panel,.app .schedule-board,.app .plan-stats>div:not(:last-child),
+.personal .personal-schedule,.changes,.access-card,.app .stat {
+  --frost:linear-gradient(148deg,#ffffffb8,#fffefa64 57%,#ffffff87);
+  background:var(--frost);
+  border:1px solid #ffffffc9;border-radius:20px;
+  box-shadow:inset 0 1px 1px #fff,inset 0 -1px 3px #64563710,0 0 0 1px #493d2112,0 6px 20px #382d1410;
+  -webkit-backdrop-filter:blur(14px) saturate(115%);backdrop-filter:blur(14px) saturate(115%)
+}
+.app .plan-stats>div:last-child {border-radius:20px}
+.app-confirm {background:#fffef9}
+.app :is(.date-pick,.holiday-week,.owner-tools .password-settings form) {
+  background:linear-gradient(155deg,#ffffffab,#f5f8ee70);border-color:#cbd4c893;box-shadow:inset 0 1px #fff
+}
+.app .panel h3,.personal h3 {color:var(--ink);letter-spacing:-.03em}
+.app :is(.panel,.schedule-board) :is(input,select,textarea):not([type=checkbox],[type=radio]) {background-color:#fffefa;border-color:#cdd6c9}
+.app .roster .calendar {
+  gap:0;border-color:#526e5526;
+  background:linear-gradient(130deg,#f8deb83d,transparent 40%,#a8d1ad38),#ffffff38
+}
+.app .roster .calendar>div,.app .roster button.day {
+  border-inline-end:1px solid #526e551c;border-bottom:1px solid #526e551c;background:#ffffff2e
+}
+.app .roster .calendar>div {background:#c9c6a420}
+.app .roster .calendar>.weekday {background:#b2c7ad38}
+.app .roster button.day:hover {background:#ffffffa8}
+.app .roster button.day[aria-pressed=true] {background:#a7cca952;box-shadow:inset 0 0 0 2px #217254}
+/* Calendar events share a thin staff-coloured edge and a fading wash. */
+.roster .shift-tag,.roster .weekly .track button.band {
+  position:relative;
+  border:0;border-radius:4px;
+  box-shadow:none;
+  color:var(--ink);
+  background:linear-gradient(90deg,var(--tint),transparent);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--bar) 14%,transparent),color-mix(in srgb,var(--bar) 4%,transparent));
+}
+.roster .shift-tag::before,.roster .weekly .track button.band::before {
+  content:"";position:absolute;inset:3px auto 3px 0;width:3px;
+  background:var(--bar);border-radius:4px
+}
+.roster .shift-tag {padding:3px 2px 3px 8px;text-align:left;line-height:1.25}
+.roster .shift-tag span {opacity:.89}
+.roster .weekly .track button.band {position:absolute;padding-inline:5px 2px}
+.roster .weekly .track {background:#38503c08}
+.roster .weekly .track-key button {background:transparent;color:var(--ink);padding:3px 6px;border-left:2px solid var(--bar);border-radius:0}
+.roster .weekly .track-key button:hover {background:#ffffff9c}
+@container (min-width:560px){
+  .roster .shift-tag.has-label {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1px 2px;padding:5px 2px 5px 7px}
+  .roster .shift-tag.has-label :is(b,span) {max-width:100%}
+  .roster button.day {padding:5px;gap:4px;min-height:92px}
+  .roster .day-number {align-self:flex-start}
+}
+@container (max-width:559px){
+  .roster .shift-tag {padding:2px 1px 2px 4px;text-align:center}
+  .roster .shift-tag::before {width:2px}
+  .roster .shift-tag b {font-size:11px}
+  .roster .shift-tag span {font-size:10px}
+}
+@container (max-width:319px){
+  .roster .shift-tag {padding-inline:2px 0}
+  .roster .shift-tag b {font-size:10px;letter-spacing:-.3px}
+  .roster .shift-tag::before {width:1.5px}
+}
+.personal .my-calendar button.has-work:not([aria-pressed=true]) {
+  background-color:var(--tint,#d8ecdd);
+  background-color:color-mix(in srgb,var(--bar,#3b966d) 19%,transparent);
+  background-image:linear-gradient(152deg,#ffffff73,#ffffff08 65%);
+  border-radius:7px;box-shadow:inset 0 1px #ffffffc7,inset 0 0 0 1px #25412d12,0 1px 2px #31462c0c
+}
+.personal .my-calendar button:not(.has-work,[aria-pressed=true]) {background:#edeedf6b}
+.personal .my-calendar button[aria-pressed=true] {background:linear-gradient(150deg,#386c52,#123e31);color:white}
+.tracks .track {background:#94886a17}
+.tracks .track .band {
+  background:linear-gradient(150deg,#d6e9c899,#7bad7d69),#ffffff4f;
+  box-shadow:inset 0 1px #ffffffaf,inset 0 0 0 1px #40613929,0 2px 4px #25442d0c
+}
+.tracks .track .band:nth-of-type(even),.tracks .track:nth-child(even) .band:first-of-type {
+  background:linear-gradient(160deg,#33674feb,#103b2edb);
+  box-shadow:inset 0 1px #ffffff63,inset 0 0 0 1px #133e2f42
+}
+.app .month-recap {line-height:1.7;color:#415745}
+.app .schedule-board {padding:clamp(10px,1.4vw,20px)}
+.app .plan-stats>div:last-child,.personal .my-pay {
+  background:var(--grain),linear-gradient(115deg,#113c2e,#24583f);border-color:var(--pine);color:var(--paper)
+}
+.app .plan-stats>div:last-child strong,.app .plan-stats>div:last-child span {color:var(--paper)}
+.app .pay-steps [aria-current],.app .holiday-total {background:#e5ecdd}
+.app .pay-steps [aria-current] {border-radius:10px 10px 0 0}
+.app .staff-entry>summary {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:14px;list-style:none;line-height:1.45
+}
+.staff-entry>summary::-webkit-details-marker {display:none}
+.staff-entry>summary>div {overflow-wrap:anywhere}
+.staff-entry[open]>summary>svg {transform:rotate(180deg)}
+.staff-initial {
+  display:grid;place-items:center;width:40px;aspect-ratio:1;border-radius:50%;
+  color:var(--pine);background:#e2ecda;box-shadow:inset 0 0 0 3px #fff9,0 0 0 1px #c9d6be;
+  font-size:17px;font-weight:700;text-transform:uppercase
+}
+.staff-entry .paper-tools {margin-top:0}
+.staff-list article+article {border-top:1px solid var(--line)}
+.app .staff-entry summary small {color:#536657}
+.app .staff-entry summary .check-note {color:#994120}
+.access-page {background:var(--paper) var(--grain);color:var(--ink)}
+.personal {background-color:var(--paper);color:var(--ink)}
+.access-card {
+  --card-pad:clamp(20px,5vw,36px);isolation:isolate;position:relative;overflow:hidden;
+  padding:var(--card-pad);
+  box-shadow:0 18px 48px #44391912
+}
+.access-card::before {
+  inset:0 0 auto;width:100%;height:128px;background-position:right 72%;
+  pointer-events:none;z-index:0;
+  mask-image:linear-gradient(0deg,transparent,black 35%);opacity:.96
+}
+.access-card>svg {position:relative;margin:12px 0 42px;background:var(--paper);border-radius:10px}
+.access-card h1 {letter-spacing:-.045em}
+.personal {--pad:clamp(16px,3vw,32px);border:none;box-shadow:none}
+.personal .personal-heading {margin:0 0 20px;padding:12px 0;min-height:102px}
+.personal .personal-heading h1 {overflow-wrap:anywhere;max-width:45%}
+.personal-heading::before {width:32%;opacity:.7}
+.personal .personal-schedule {color:var(--ink)}
+.personal .my-pay {box-shadow:inset 0 1px #ffffff36}
+.personal .personal-tools {border-color:var(--line);margin-bottom:0}
+
+/* Gloss stays on actions, not the calendar cells or data rows. */
+:is(.app,.personal,.access-card,.app-confirm) :is(
+  button.secondary,button.operation-primary,button.pay-action,.paper-tools>a,.sub-tools>button,
+  .personal-month button,.account-bar button,.password-settings button,.changes button,
+  .confirm-actions button,.show-shifts,.access-card button,.excel-tools label
+) {
+  --surface:linear-gradient(165deg,#ffffffdc 0%,#f8fbf6aa 43%,#e2eade99 100%);
+  border:1px solid #29443330;border-radius:999px;
+  background:var(--surface);color:#163e2e;
+  box-shadow:inset 0 1px 1px #fffe,inset 0 -1px 2px #394e3620,0 2px 4px #243d2710;
+  -webkit-backdrop-filter:blur(10px) saturate(125%);backdrop-filter:blur(10px) saturate(125%);
+  cursor:pointer;font-weight:600
+}
+:is(.app,.personal,.access-card,.app-confirm) :is(
+  button.operation-primary,button.secondary[aria-expanded=true],button.secondary[aria-pressed=true],
+  .access-card button,.password-settings form button,.changes form button,
+  .confirm-actions button[type=submit],.excel-tools label
+) {
+  --surface:linear-gradient(172deg,#477762 0%,#1d543f 45%,#123f30 100%);
+  color:white;border-color:#183d30a8;
+  box-shadow:inset 0 1px 1px #ffffff73,inset 0 -2px 3px #08251d42,0 3px 6px #1a432425
+}
+.app button.secondary.destructive,.app-confirm[data-danger=true] .confirm-actions button[type=submit] {
+  --surface:linear-gradient(#fff9f7,#ffe8df);color:#942b1a;border-color:#c3594f60
+}
+.app .view-switch {border:1px solid #264e3830;background:#eaece1a8;border-radius:50px;padding:3px;box-shadow:inset 0 1px 3px #1a302714}
+.app .view-switch button {border-radius:50px;background:transparent;padding-block:8px}
+.app .view-switch button[aria-pressed=true] {background:linear-gradient(#356650,#164432);color:#fff;box-shadow:inset 0 1px 1px #fffa,0 1px 4px #18342426}
+:is(.app,.personal,.access-card,.app-confirm) button:disabled {cursor:not-allowed;opacity:.53}
+:is(.app,.personal,.access-card,.app-confirm) :is(button,a,summary):focus-visible {outline:2px solid #b45a25;outline-offset:2px}
+.app .tabs .tab {position:relative}
+.app .tabs .tab.active {background:transparent}
+.tab-highlight {
+  position:absolute;top:0;left:0;pointer-events:none;border-radius:14px;
+  background:linear-gradient(155deg,#ffffff2f,#ffffff15);box-shadow:inset 0 1px #fff3,inset 0 0 0 1px #fff1
+}
+@media(max-width:899px){
+ .workspace-content .management-heading {min-height:92px;margin-top:-10px;margin-bottom:16px;gap:10px}
+ .management-heading::before {width:46%;opacity:.7}
+ .personal .personal-heading {gap:4px}
+ .personal .personal-heading h1 {max-width:100%}
+ .personal-heading::before {width:45%;height:52px;opacity:.45}
+ .personal .personal-heading h1 {max-width:78%;font-size:20px}
+ .personal .personal-schedule {padding:12px 8px}
+ .staff-entry summary small {word-break:keep-all}
+ .tab-highlight {background:linear-gradient(#edf5e6e6,#d8e6cfbb);box-shadow:inset 0 1px 2px white,0 1px 4px #26472a1a}
+ .app .tabs {background:#fffcf3ef;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+ .app .staff-entry>summary {gap:10px}
+ .staff-initial {width:32px;font-size:14px}
+ .app .schedule-board {padding:9px}
+}
+@media(max-width:640px){
+ .workspace-content .management-heading {justify-content:space-between;padding-block:14px}
+ .management-heading::before {opacity:.36;width:55%}
+ .management-heading h2 {font-size:24px}
+ .management-heading .operation-month {font-size:12px}
+ .management-heading .operation-month input {font-size:14px;width:142px}
+ .app .paper-tools button {padding-inline:9px}
+ .staff-entry .paper-tools {gap:6px}
+ .app .schedule-board {padding:6px}
+}
+@media(prefers-reduced-transparency:reduce){
+ .app .tabs {backdrop-filter:none;background:var(--pine)}
+ .app button.secondary {backdrop-filter:none;background-color:#fff}
+}
+@media(max-width:899px) and (prefers-reduced-transparency:reduce){
+ .app .tabs {background:var(--paper)}
+}
+
+.skeleton {display:grid;gap:14px;width:100%;padding-block:16px}
+.skeleton span {display:block;height:62px;background:#e6e7db;border-radius:14px}
+.skeleton span:first-child {width:41%;height:24px}
+.skeleton span:last-child {width:82%}
+.skeleton.compact {gap:10px}
+.skeleton.compact span {height:18px;border-radius:7px}
+.access-page .skeleton {max-width:360px}
+@property --reveal-angle {syntax:'<angle>';initial-value:360deg;inherits:false}
+@keyframes fill-ring {from {--reveal-angle:0deg} to {--reveal-angle:360deg}}
+@keyframes settle {from {transform:translateY(-5px);opacity:.45} 75% {transform:translateY(1px)} to {transform:none;opacity:1}}
+@keyframes check-stroke {from {stroke-dashoffset:24} to {stroke-dashoffset:0}}
+@keyframes loading-light {from {opacity:.56} to {opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .tab-highlight {transition:transform .22s ease-out}
+ .ring[data-filled=true] {
+   mask-image:conic-gradient(black var(--reveal-angle),transparent 0);
+   animation:fill-ring .56s ease-out
+ }
+ .app [data-land=true] {animation:settle .24s ease-out}
+ .roster button.day,.my-calendar button {transition:scale .12s ease-out}
+ .roster button.day:active,.my-calendar button:active {scale:.96}
+ .staff-entry>summary>svg {transition:transform .2s ease}
+ @supports (interpolate-size:allow-keywords) and selector(details::details-content) {
+ .staff-entry::details-content {
+   interpolate-size:allow-keywords;height:0;overflow:clip;
+   transition:height .22s ease,content-visibility .22s allow-discrete
+ }
+ .staff-entry[open]::details-content {height:auto}
+ }
+ .success-check :is(path,polyline) {stroke-dasharray:24;animation:check-stroke .32s ease-out}
+ .skeleton span {animation:loading-light 1s ease-in-out infinite alternate}
+}
+
+@media(prefers-reduced-transparency:reduce){
+ .app .panel,.app .schedule-board,.app .plan-stats>div:not(:last-child),
+ .personal .personal-schedule,.changes,.access-card,.app .stat {
+    --frost:#fffef9;-webkit-backdrop-filter:none;backdrop-filter:none
+ }
+ .roster .shift-tag,.roster .weekly .track button.band,.personal .my-calendar button.has-work:not([aria-pressed=true]) {background:var(--tint,#d8ecdd)}
+}

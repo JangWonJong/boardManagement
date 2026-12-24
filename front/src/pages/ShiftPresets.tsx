@@ -17,7 +17,7 @@ function describe(p: ShiftPreset) {
   return p.start + '–' + (p.end <= p.start ? '익일 ' : '') + p.end + ' · 휴게 ' + p.breakMinutes + '분'
 }
 
-type Props = { disabled?: boolean; hint?: string } & (
+type Props = { manageOnly?:boolean; disabled?: boolean; hint?: string } & (
   { kind: 'days'; apply: (mask: number) => void; mask: number }
   | { kind: 'time'; apply: (hours: ShiftHours) => void; value?: ShiftHours }
 )
@@ -36,7 +36,7 @@ export function ShiftPresets(props: Props) {
         <Settings2 size={15}/> {days ? '요일 설정' : '유형 추가·수정'}
       </button>
     </div>
-    {presetError ? <button type="button" onClick={refreshPresets}>설정 다시 불러오기</button> :
+    {props.manageOnly && !presetError ? null : presetError ? <button type="button" onClick={refreshPresets}>설정 다시 불러오기</button> :
       <div className="preset-options">
         {items.map(p => {
           const active = props.kind === 'days' ? props.mask === p.dayMask :

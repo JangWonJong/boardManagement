@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileText, Printer, X } from 'lucide-react'
-import { money, paidMinutes, shiftPay, type PayrollRow } from '../operations'
+import { holidayPay, holidayResult, needsReview, money, paidMinutes, shiftPay, type PayrollRow } from '../operations'
 import './payroll.css'
 
 export function duration(minutes:number) {
@@ -19,7 +19,7 @@ export function PayStatement(props:Props) {
   const [open,setOpen]=useState(false)
   return <>
     <button type="button" className="pay-action" onClick={()=>setOpen(true)}>
-      <FileText size={16}/>{props.closedAt?'기본급 명세서':'명세서 미리보기'}
+      <FileText size={16}/>{props.closedAt?'급여 명세서':'명세서 미리보기'}
     </button>
     {open && <StatementDialog {...props} close={()=>setOpen(false)}/>}
   </>
@@ -41,12 +41,22 @@ function StatementDialog({row,month,closedAt,close}:Props & {close:()=>void}) {
   }
   const sheet=<div className="statement-sheet">
     <div className="pay-kicker">{periodLabel(month)} · {closedAt?'정산 확정':'미확정 · 미리보기'}</div>
-    <h2>{row.person.name}님의 기본급 명세서</h2>
+    <h2>{row.person.name}님의 급여 명세서</h2>
     <div className="pay-total">
       <span>{row.entries.length}회 근무 · 유급 {duration(row.minutes)}</span>
       <strong>{money(row.pay)}</strong>
     </div>
-    <h3>시급별 계산 내역</h3>
+    <div className="pay-detail"><span>기본급</span><b>{money(row.pay-holidayPay(row))}</b></div>
+    {row.holiday && !row.holiday.stale && <>
+      <div className="pay-detail"><span>주휴수당</span><b>{money(holidayPay(row))}</b></div>
+      {row.holiday.weeks.map(({input:w,result,amount})=><div className="pay-detail" key={w.holiday}>
+        <span>{w.holiday} · {holidayResult[result]}
+          {(result==='ELIGIBLE'||result==='UNDER_15') && <small>{w.periodDays}일간 {duration(w.contractMinutes)} ÷ {w.ordinaryDays}일 × {money(w.wage)}</small>}
+        </span><b>{result==='PENDING'?'—':money(amount)}</b>
+      </div>)}
+    </>}
+    {!closedAt && needsReview(row) && <p>검토가 끝나지 않은 주휴수당은 합계에 포함되지 않았습니다.</p>}
+    <h3>시급별 기본급</h3>
     {[...rates].map(([rate,group])=><div className="pay-detail" key={rate}>
       <span>{money(rate)} × {duration(group.minutes)}</span><b>{money(group.pay)}</b>
     </div>)}
@@ -56,11 +66,11 @@ function StatementDialog({row,month,closedAt,close}:Props & {close:()=>void}) {
         <small>휴게 {s.breakMinutes}분 · 시급 {money(s.wage)}{s.approvalId?' · 변경 승인':''}</small></span>
       <span><b>{money(s.pay ?? shiftPay(s))}</b><small>{duration(s.minutes ?? paidMinutes(s))}</small></span>
     </div>)}
-    <p>휴게시간을 제외하고 근무별로 원 단위 반올림한 기본급 합계입니다. 수당·공제 및 실지급액은 포함하지 않습니다.</p>
+    <p>{row.holiday?'기본급과 검토된 주휴수당 합계입니다. 주휴수당은 주별 원 미만 올림입니다.':'기본급만 포함합니다.'} 그 외 수당·공제 및 실지급액은 포함하지 않습니다.</p>
     {closedAt && <small>확정일 · {dateTime(closedAt)} (한국 시간)</small>}
   </div>
   return createPortal(<>
-    <dialog className="statement-dialog" ref={dialog} onCancel={close} aria-label="기본급 명세서">
+    <dialog className="statement-dialog" ref={dialog} onCancel={close} aria-label="급여 명세서">
       <div className="statement-tools">
         <button type="button" className="pay-action" onClick={()=>window.print()}><Printer size={16}/>인쇄 · PDF 저장</button>
         <button type="button" aria-label="명세서 닫기" className="pay-action" onClick={close}><X size={18}/></button>

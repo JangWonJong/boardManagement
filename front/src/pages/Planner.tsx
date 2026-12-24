@@ -1,7 +1,8 @@
+import {breakNotice} from '../checks'
 import { useFeedback } from '../Feedback'
 import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, dateKey, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
+import { api, dateKey, shiftName, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
 import { ShiftPresets, weekdays } from './ShiftPresets'
 
 type Times = Pick<Shift,'start'|'end'|'breakMinutes'>
@@ -157,6 +158,7 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
             <Clocks direct={modeTime.direct} times={row} update={update}/>
             <Quantity compact value={row.breakMinutes<0?'':String(row.breakMinutes)}
               change={v=>update({breakMinutes:v===''?-1:Number(v)})}/>
+            <small className="check-note">{breakNotice(row)}</small>
           </div>}
         </div>
       })}
@@ -167,36 +169,105 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
   </section>
 }
 
-export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(message?:string)=>void}){
+export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;person:number;close:(message?:string)=>void}){
   const { ask } = useFeedback()
   const modeTime=useDirect('time')
-  const {staff,mutate,loading}=useOperations()
+  const {staff,presets,mutate,loading}=useOperations()
+  const [employee,setEmployee]=useState(person)
   const [selection,setSelection]=useState<number[]>([])
+  const [type,setType]=useState('')
+  const names=new Map(staff.map(p=>[p.id,p.name]))
+  const forStaff=rows.filter(r=>!employee||r.staffId===employee)
+  const signature=(r:Times)=>[r.start,r.end,r.breakMinutes].join('|')
+  const interval=(r:Times)=>r.start+'–'+(r.end<=r.start?'익일 ':'')+r.end+' · 휴게 '+r.breakMinutes+'분'
+  const saved=presets.filter(p=>p.dayMask===null)
+  const types=new Map<string,{example:Times;label:string;count:number}>()
+  for(const preset of saved){
+    const key=signature(preset)
+    if(shiftName(preset,presets)) types.set(key,{example:preset,label:preset.name,count:0})
+  }
+  for(const r of forStaff){
+    const key=signature(r)
+    const group=types.get(key)
+    if(group) group.count++
+    else types.set(key,{example:r,label:'유형 미지정',count:1})
+  }
+  const shown=forStaff.filter(r=>!type||signature(r)===type)
+  const example=types.get(type)?.example
+  const typeLabel=types.get(type)?.label??'전체 유형'
   const [error,setError]=useState('')
-  const chosen=rows.filter(r=>selection.includes(r.id))
-  const [time,setTime]=useState<Times>({start:rows[0].start,end:rows[0].end,breakMinutes:rows[0].breakMinutes})
+  useEffect(()=>{setSelection([]);setType('');setError('')},[presets])
+  const chosen=shown.filter(r=>selection.includes(r.id))
+  const [time,setTime]=useState<Times>(()=>rows[0]?timesOf(rows[0]):{start:'10:00',end:'15:00',breakMinutes:0})
+  function timesOf({start,end,breakMinutes}:Times){return {start,end,breakMinutes}}
+  function filterType(key:string){
+    setType(key)
+    const match=types.get(key)?.example
+    if(match) setTime(timesOf(match))
+    select([])
+  }
   const select=(items:number[])=>{setError('');setSelection(items)}
+  const people=[...new Set(chosen.map(r=>names.get(r.staffId)))]
+  const dates=[...new Set(chosen.map(r=>Number(r.date.slice(-2))+'일'))]
+  const summary=people.slice(0,3).join(', ')+(people.length>3?' 외 '+(people.length-3)+'명':'')
   const changed=chosen.map(r=>({...r,...time}))
   const invalid=time.breakMinutes<0 || !(shiftLength(time.start,time.end)>time.breakMinutes)
   async function submit(action:'UPDATE'|'DELETE'){
     if(!chosen.length || loading || chosen.length>300) return
     const verb=action==='DELETE'?'삭제':'시간 변경'
-    if(!await ask({title:'근무 '+chosen.length+'건 '+verb, action:verb, danger:action==='DELETE',
-      detail:month+' · '+(action==='DELETE'?'삭제 후에는 복구할 수 없습니다.':time.start+'–'+time.end+' · 휴게 '+time.breakMinutes+'분으로 일괄 변경합니다.')
+    const scope=month+' · '+summary+'\n'+(example?typeLabel+' · '+interval(example):new Set(chosen.map(signature)).size+'개 시간대')+'\n'+dates.join(', ')
+    if(!await ask({title:'근무 '+chosen.length+'건 '+verb+'할까요?',action:verb,danger:action==='DELETE',
+      detail:scope+'\n\n'+(action==='DELETE'?'선택한 근무가 급여 집계에서 빠집니다. 근무 유형 설정은 유지되며 삭제한 일정은 복구할 수 없습니다.':interval(time)+'으로 일괄 변경합니다.')
     })) return
     const err=await mutate('/shifts/selection','POST',{action,rows:chosen,...(action==='UPDATE'?time:{})})
     if(err) setError(err)
-    else close(chosen.length+'건 '+verb+' 완료')
+    else close('근무 '+chosen.length+'건 '+verb+' 완료')
   }
   return <section className="panel planner">
     <div className="line"><h3>{Number(month.slice(5))}월 근무 수정·삭제</h3><button className="secondary" disabled={loading} onClick={()=>close()}>닫기</button></div>
-    <p className="muted">현재 필터에 해당하는 일정만 표시합니다. 변경 신청이 대기 중이거나 승인된 근무는 수정할 수 없고, 신청 이력이 있는 근무는 삭제할 수 없습니다.</p>
-    <label className="bulk-row"><input type="checkbox" checked={chosen.length===rows.length} onChange={e=>select(e.target.checked?rows.map(r=>r.id):[])}/>전체 선택 · {chosen.length}/{rows.length}건</label>
-    <div className="batch-items">{rows.map(r=><label className="bulk-row" key={r.id}>
-      <input type="checkbox" checked={selection.includes(r.id)} onChange={e=>select(e.target.checked?[...selection,r.id]:selection.filter(id=>id!==r.id))}/>
-      <span>{r.date.slice(5)} · {staff.find(s=>s.id===r.staffId)?.name}</span>
-      <small>{r.start}–{r.end} · 휴게 {r.breakMinutes}분</small>
+    <div className="bulk-scope">
+      <label>직원
+        <select value={employee} disabled={loading} onChange={e=>{setEmployee(+e.target.value);filterType('')}}>
+          <option value={0}>전체 직원</option>
+          {staff.filter(p=>rows.some(r=>r.staffId===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <div>
+      <ShiftPresets kind="time" manageOnly apply={()=>{}}/>
+      <div className="bulk-types preset-options" role="group" aria-label="등록된 근무 유형">
+        <button type="button" aria-pressed={!type} onClick={()=>filterType('')}>전체 유형 · {forStaff.length}건</button>
+        {[...types].map(([key,{example:r,label,count}])=><button type="button" key={key} disabled={!count||loading} aria-pressed={key===type} onClick={()=>filterType(key)}>
+          <b>{label} · {count}건</b>
+          <small>{interval(r)}</small>
+        </button>)}
+      </div>
+      </div>
+    </div>
+    <p className="muted">등록한 유형과 출퇴근·휴게시간이 일치하는 일정만 묶습니다. 유형이 없거나 여러 유형과 일치하면 ‘유형 미지정’으로 표시합니다.</p>
+    <div className="bulk-selection">
+      <label className="bulk-row"><input type="checkbox" disabled={!shown.length||loading}
+        ref={node=>{if(node)node.indeterminate=chosen.length>0&&chosen.length<shown.length}}
+        checked={!!shown.length&&chosen.length===shown.length}
+        onChange={e=>select(e.target.checked?shown.map(r=>r.id):[])}/>
+        {type?typeLabel:'표시된 일정'} 전체 선택 · {chosen.length}/{shown.length}건
+      </label>
+      <button type="button" className="secondary destructive" disabled={loading||!chosen.length||chosen.length>300} onClick={()=>submit('DELETE')}>
+        {chosen.length?'선택한 '+chosen.length+'건 삭제':'선택한 일정 삭제'}
+      </button>
+    </div>
+    {!!chosen.length && <p className="bulk-summary" role="status">{summary} · {chosen.length}건 · {hours(chosen.reduce((n,r)=>n+paidMinutes(r),0))} · 예상 기본급 {money(chosen.reduce((n,r)=>n+shiftPay(r),0))}</p>}
+    {chosen.length>300 && <p role="alert">한 번에 300건까지 선택해 주세요.</p>}
+    {error && <p role="alert">{error}</p>}
+    <div className="batch-items bulk-list" key={employee+':'+type}>{shown.map(r=><label className="bulk-row" key={r.id}>
+      <input type="checkbox" disabled={loading} checked={selection.includes(r.id)} onChange={e=>select(e.target.checked?[...selection,r.id]:selection.filter(id=>id!==r.id))}/>
+      <span>{r.date.slice(5).replace('-','/')} ({weekdays[new Date(r.date+'T12:00:00').getDay()]})</span>
+      <strong>{names.get(r.staffId)}</strong>
+      <span className="bulk-kind">{types.get(signature(r))?.label}</span>
+      <small>{interval(r)}</small>
     </label>)}</div>
+    <p className="muted">변경 신청 이력이 있는 근무는 삭제할 수 없습니다. 승인 대기·승인 완료된 근무는 시간 변경도 제한됩니다.</p>
+    <details className="bulk-time" key={'time:'+employee+':'+type}>
+      <summary>선택한 일정의 근무 유형·시간 변경</summary>
     <form className="operation-form" onSubmit={e=>{e.preventDefault();void submit('UPDATE')}}>
       <ShiftPresets kind="time" value={{...time,breakMinutes:String(time.breakMinutes)}}
         apply={hours => setTime({...hours,breakMinutes:Number(hours.breakMinutes)})}/>
@@ -206,13 +277,12 @@ export function BulkEdit({rows,month,close}:{rows:Shift[];month:string;close:(me
         <Quantity compact value={time.breakMinutes<0?'':String(time.breakMinutes)}
           change={v=>setTime({...time,breakMinutes:v===''?-1:Number(v)})}/>
       </div>
+      <small className="check-note">{breakNotice(time)}</small>
       {chosen.length>0 && <p className="muted">{invalid?'시간과 휴게시간을 확인하세요.':'변경 후 '+hours(changed.reduce((n,r)=>n+paidMinutes(r),0))+' · 예상 기본급 '+money(changed.reduce((n,r)=>n+shiftPay(r),0))}</p>}
-      {error && <p role="alert">{error}</p>}
-      {chosen.length>300 && <p role="alert">한 번에 300건까지 선택해 주세요.</p>}
       <div className="operation-actions">
         <button className="operation-primary" disabled={loading||!chosen.length||invalid||chosen.length>300}>{chosen.length ? '선택한 '+chosen.length+'건 시간 변경' : '근무시간 변경'}</button>
-        <button type="button" className="secondary danger" disabled={loading||!chosen.length||chosen.length>300} onClick={()=>submit('DELETE')}>{chosen.length ? '선택한 '+chosen.length+'건 삭제' : '근무 삭제'}</button>
       </div>
     </form>
+    </details>
   </section>
 }

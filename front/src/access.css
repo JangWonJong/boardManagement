@@ -129,3 +129,15 @@
 .change-compare strong { color:#155441; word-break:keep-all }
 .changes article > .line:last-child { justify-content:flex-end }
 .changes article > .line button:last-child { background:#145541; color:white; min-width:78px }
+
+.owner-tools .password-settings { display:contents }
+.owner-tools .password-settings :is(form,p) { order:1; flex-basis:100%; text-align:left; margin:6px 0; max-width:100% }
+.owner-tools .password-settings form { display:grid; gap:14px; padding:18px; border:1px solid #dce7e0; background:white }
+.owner-tools .password-settings label { display:grid; gap:6px; font-size:14px }
+.owner-tools .password-settings input { width:100%; min-width:0; font-size:16px; padding:11px; border:1px solid #ccd9d0; border-radius:10px }
+.owner-tools .password-settings > button { font-size:13px; padding:10px }
+@media(min-width:720px) {
+  .owner-tools .password-settings form { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end }
+  .owner-tools .password-settings form strong { grid-column:1/-1 }
+  .owner-tools .password-settings form button { grid-column:3 }
+}

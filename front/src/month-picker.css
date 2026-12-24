@@ -1,0 +1,54 @@
+.app .operation-month button.month-trigger,.personal .personal-month button.month-trigger {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:0 14px;white-space:nowrap;
+  color:var(--pine);font:inherit;font-size:14px;font-weight:650;
+  background:linear-gradient(160deg,#ffffffed,#eff4e9ce);
+  border:1px solid #24493438;border-radius:22px;
+  box-shadow:inset 0 1px white,inset 0 -2px 3px #314b3010,0 2px 5px #34432810;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer
+}
+.app .operation-month button.month-trigger[aria-expanded=true],
+.personal .personal-month button.month-trigger[aria-expanded=true] {border-color:#367157}
+body:has(.month-picker[open]) {overflow:hidden}
+dialog.month-picker {
+  position:fixed;inset:auto;margin:0;padding:0;width:min(306px,calc(100vw - 24px));
+  max-width:none;max-height:calc(100dvh - 24px);box-sizing:border-box;
+  color:var(--ink);background:linear-gradient(145deg,#fffef9fa,#f5f5eae8),var(--grain);
+  border:1px solid #fff;border-radius:23px;box-shadow:0 0 0 1px #253e2b21,0 14px 42px #18342629;
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)
+}
+.month-picker::backdrop {background:#16331e0d}
+.month-sheet {padding:15px}
+.month-sheet button {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-height:40px;padding:0 10px;font:inherit;font-size:14px;font-weight:550;
+  background:transparent;color:var(--pine);border:1px solid transparent;
+  border-radius:14px;cursor:pointer
+}
+.month-sheet button:disabled {opacity:.45;cursor:default}
+.month-sheet button:focus-visible {outline:2px solid #bc6935;outline-offset:1px}
+.month-sheet button:hover:not(:disabled) {background-color:#dce9d9}
+.year-step,.month-footer {display:flex;align-items:center;justify-content:space-between}
+.year-step strong {font-size:19px}
+.year-step button {background:#ffffffa6;border-radius:50%;border-color:#24372520}
+.month-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:15px 0}
+.month-grid button {min-height:44px;background:#ffffff8a;border-color:#314c341c;box-shadow:inset 0 1px white}
+.month-grid button[aria-current=date] {border-color:#428366;font-weight:700}
+.month-grid button[aria-pressed=true] {
+  color:white;font-weight:700;background:linear-gradient(165deg,#387055,#123f31);
+  box-shadow:inset 0 1px 2px #ffffff5c,0 2px 4px #143b2526
+}
+.month-footer {padding-top:9px;border-top:1px solid var(--line)}
+.month-footer button:first-child {font-weight:700}
+.month-footer button:last-child {color:#536057}
+@media(max-width:599px){
+  .month-picker::backdrop {background:#102d2342}
+  .app .operation-month button.month-trigger,.personal .personal-month button.month-trigger {padding-inline:10px;gap:5px;flex:1}
+}
+@media(max-width:360px){
+  .personal .personal-month button.month-trigger svg:first-child {display:none}
+  .personal .personal-month button.month-trigger {padding-inline:4px;font-size:13px}
+}
+@media(prefers-reduced-transparency:reduce){
+  dialog.month-picker {background:var(--paper)}
+}

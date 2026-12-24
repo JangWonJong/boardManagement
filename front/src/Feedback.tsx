@@ -18,9 +18,10 @@ export function useFeedback() {
 export function FeedbackProvider({children}:{children:ReactNode}) {
   const [question,setQuestion] = useState<Question>()
   const pending = useRef<Answer | null>(null)
-  const [notice,setNotice] = useState<{text:string;error:boolean}>()
+  const nextNotice=useRef(0)
+  const [notice,setNotice] = useState<{id:number;text:string;error:boolean}>()
   const [paused,setPaused] = useState(false)
-  const toast = (text:string,error=false) => { setPaused(false); setNotice({text,error}) }
+  const toast = (text:string,error=false) => { setPaused(false); setNotice({text,error,id:++nextNotice.current}) }
   useEffect(()=>{
     if (!notice || paused) return
     const timer = setTimeout(()=>setNotice(undefined),notice.error ? 6500 : 3500)
@@ -46,7 +47,7 @@ export function FeedbackProvider({children}:{children:ReactNode}) {
     {notice && <div className="app-toast" data-error={notice.error}
       onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)}
       onFocus={()=>setPaused(true)} onBlur={()=>setPaused(false)}>
-      {notice.error ? <CircleAlert size={20}/> : <CircleCheck size={20}/>}
+      {notice.error ? <CircleAlert size={20}/> : <CircleCheck key={notice.id} size={20} className="success-check"/>}
       <span role={notice.error?'alert':'status'}>{notice.text}</span>
       <button type="button" aria-label="알림 닫기" onClick={()=>setNotice(undefined)}><X size={17}/></button>
     </div>}

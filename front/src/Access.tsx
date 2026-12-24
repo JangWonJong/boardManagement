@@ -1,8 +1,10 @@
 import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Dice5 } from 'lucide-react'
-import { api, dateKey, isDemo, money, rosterFilterKey, setCsrf, type PayrollRow, type ShiftPreset } from './operations'
+import { api, dateKey, storeToday, holidayPay, needsReview, isDemo, money, rosterFilterKey, setCsrf, type PayrollRow, type ShiftPreset } from './operations'
 import './access.css'
+import {MonthPicker} from './MonthPicker'
+import {Loading} from './Loading'
 import { PersonalSchedule } from './PersonalSchedule'
 import { duration, PayStatement } from './pages/PayStatement'
 import { WorkChanges } from './WorkChanges'
@@ -31,9 +33,10 @@ export function AccountBar({ employee = false }) {
       location.replace(base)
     } catch { toast('로그아웃에 실패했습니다. 연결을 확인해 주세요.',true) }
   }
-  return <div className="account-bar">
+  return <div className={employee || isDemo ? "account-bar" : "account-bar owner-tools"}>
     <strong>{employee ? <><Dice5 size={19}/> 직원 메뉴</> : '사장님'}{isDemo && ' · 체험용'}</strong>
     {isDemo && <a href="/staff-demo/">직원 요청 승인함</a>}
+    {!employee && !isDemo && <PasswordSettings initial={false} owner/>}
     <button onClick={logout}>로그아웃</button>
   </div>
 }
@@ -80,6 +83,7 @@ export function Access({ children }: { children: ReactNode }) {
     finally { setBusy(false) }
   }
 
+  if (!current && !error) return <main className="access-page"><Loading label="로그인 상태 확인 중" compact/></main>
   if (current?.role === 'OWNER') return <>{children}</>
   if (current?.role === 'EMPLOYEE') return <EmployeeHome initialPassword={!!current.initialPassword} />
   return <main className="access-page"><form className="access-card" onSubmit={login}>
@@ -94,7 +98,7 @@ export function Access({ children }: { children: ReactNode }) {
   </form></main>
 }
 
-function PasswordSettings({ initial }: { initial: boolean }) {
+function PasswordSettings({ initial,owner=false }: { initial: boolean;owner?: boolean }) {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -109,7 +113,7 @@ function PasswordSettings({ initial }: { initial: boolean }) {
     setBusy(true)
     setMessage('')
     try {
-      await api('/me/password', 'POST', { currentPassword, newPassword })
+      await api(owner ? '/owner/password' : '/me/password', 'POST', { currentPassword, newPassword })
       setNotice(false)
       setOpen(false)
       setMessage('비밀번호를 변경했습니다. 다른 기기에서는 다시 로그인해 주세요.')
@@ -121,6 +125,7 @@ function PasswordSettings({ initial }: { initial: boolean }) {
     {notice && <p>초기 비밀번호를 사용 중입니다. 내 급여를 보호하려면 비밀번호를 변경해 주세요.</p>}
     <button type="button" aria-expanded={open} disabled={busy} onClick={() => { setOpen(!open); setMessage('') }}>{open ? '취소' : '비밀번호 변경'}</button>
     {open && <form onSubmit={change}>
+      {owner && <strong>사장님 비밀번호 변경</strong>}
       <label>현재 비밀번호<input name="currentPassword" autoComplete="current-password" type="password" required /></label>
       <label>새 비밀번호 (8자 이상)<input name="newPassword" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
       <label>새 비밀번호 확인<input name="confirmPassword" autoComplete="new-password" type="password" required /></label>
@@ -132,7 +137,7 @@ function PasswordSettings({ initial }: { initial: boolean }) {
 
 function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
   const [revision, setRevision] = useState(0)
-  const [month, setMonth] = useState(dateKey(new Date()).slice(0, 7))
+  const [month, setMonth] = useState(storeToday().slice(0, 7))
   const [statement,setStatement] = useState<{row:PayrollRow;presets?:ShiftPreset[];closedAt:string|null;month:string}>()
   const row=statement?.month===month ? statement.row : undefined
   const closedAt=row && statement?.closedAt
@@ -160,25 +165,26 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
       <h1>{row ? row.person.name+'님의 근무와 급여' : '내 근무와 급여'}</h1>
       <div className="personal-month">
         <button aria-label="이전 달" onClick={() => moveMonth(-1)}><ChevronLeft size={18}/></button>
-        <input aria-label="조회 월" type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value) }} />
+        <MonthPicker label="조회 월" value={month} onChange={setMonth}/>
         <button aria-label="다음 달" onClick={() => moveMonth(1)}><ChevronRight size={18}/></button>
-        <button onClick={() => setMonth(dateKey(new Date()).slice(0,7))}>이번 달</button>
+        <button onClick={() => setMonth(storeToday().slice(0,7))}>이번 달</button>
       </div>
     </div>
     {error && <p role="alert">근무 내역을 불러올 수 없습니다. <button onClick={() => setRevision(v => v+1)}>다시 시도</button></p>}
-    {!error && !row && <p role="status">근무 내역을 불러오는 중…</p>}
+    {!error && !row && <Loading label="근무 내역 불러오는 중"/>}
     {row && <div className="personal-grid">
       <section className="my-pay">
         <div>
-          <span>{Number(month.slice(5))}월 {closedAt?'확정':'예상'} 기본급</span>
+          <span>{Number(month.slice(5))}월 {closedAt?'확정':'예상'} 급여</span>
           <h2>{money(row.pay)}</h2>
-          <small>수당·공제 제외{!closedAt && ' · 현재 시급 '+money(row.person.wage)}</small>
+          <small>기본급 {money(row.pay-holidayPay(row))} · 주휴 {money(holidayPay(row))}</small>
+          <br/><small>{!closedAt && needsReview(row)?'주휴 미검토분 제외':'기타 수당·공제 제외'}{!closedAt && ' · 현재 시급 '+money(row.person.wage)}</small>
         </div>
         <dl>
           <div><dt>근무일 수</dt><dd>{new Set(row.entries.map(s => s.date)).size}일</dd></div>
           <div><dt>총 근무시간</dt><dd>{duration(row.minutes)}</dd></div>
         </dl>
-        {!!row.entries.length && <PayStatement row={row} month={month} closedAt={closedAt}/>}
+        {(!!row.entries.length || row.pay>0) && <PayStatement row={row} month={month} closedAt={closedAt}/>}
       </section>
       <PersonalSchedule key={month} month={month} presets={statement?.presets} entries={row.entries}/>
       <WorkChanges key={month} closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />

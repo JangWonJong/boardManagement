@@ -1,3 +1,4 @@
+import {breakNotice} from '../checks'
 import { useFeedback } from '../Feedback'
 import { employmentOn, wageOn } from '../operations'
 import { Clocks, Quantity, TimeSwitch, useDirect } from '../InputOptions'
@@ -133,6 +134,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
           <Clocks direct={mode.direct} times={times} update={part=>setTimes({...times,...part})} named/>
         </div>
         <Quantity name="break" value={times.breakMinutes} change={breakMinutes=>setTimes({...times,breakMinutes})}/>
+        <small className="check-note">{breakNotice(times)}</small>
         <small>퇴근이 출근보다 이르거나 같으면 다음 날 퇴근으로 계산합니다.</small>
         <button className="secondary" disabled={locked || !dates.length}>{dates.length ? '선택한 '+dates.length+'일을 목록에 추가' : '날짜를 선택해 주세요'}</button>
       </form>
@@ -147,9 +149,11 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
         }}>동일한 일정 {duplicates.size}건 제외</button>}
         <div className="batch-items">
           {!rows.length && <p className="empty">아직 목록에 추가한 근무가 없습니다.</p>}
+          {rows.some(r=>breakNotice(r)) && <p className="check-note">휴게시간 확인 · {rows.filter(r=>breakNotice(r)).length}건 (휴게 자동 차감 없음)</p>}
           {rows.map((r,i)=><div className="batch-row" key={i}>
             <div>{i+1}. <strong>{staff.find(s=>s.id===r.staffId)?.name}</strong> · {r.date}
             <small>{r.line && '엑셀 '+r.line+'행 · '}{r.start}–{r.end<=r.start?'익일 ':''}{r.end} · 휴게 {r.breakMinutes}분</small>
+            {!errors[i] && <small className="check-note">{breakNotice(r)}</small>}
             {errors[i] && <small className="roster-error">{errors[i]}</small>}</div>
             <button className="secondary" disabled={locked} aria-label={(i+1)+'번째 일정 제외'} onClick={()=>{setRows(rows.filter((_,j)=>j!==i));setMessage('');setFileStatus('')}}><X size={15}/></button>
           </div>)}

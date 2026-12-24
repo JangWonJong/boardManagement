@@ -1,90 +1,76 @@
+import { CalendarDays, ChevronRight, Coins, Users, Clock3 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { api, storeToday, holidayPay, needsReview, isDemo, money, useOperations, type PayrollRow } from '../operations'
+import { WorkChanges } from '../WorkChanges'
+import {Loading} from '../Loading'
+import { DayTrack } from './DayTrack'
+import { rateNotice,breakNotice } from '../checks'
 import { duration } from './PayStatement'
 import { HomeSalesTrend } from './SalesTrend'
-import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
-import { Link } from 'react-router-dom'
 
-import { useEffect, useState } from 'react'
-import { api, dateKey, shiftName, isDemo, money, useOperations, type PayrollRow } from '../operations'
-import { WorkChanges } from '../WorkChanges'
-
-const shortcuts = [
-  { path: '/schedule', label: '근무표', description: '오늘과 이번 달 일정', Icon: CalendarDays },
-  { path: '/sales', label: '매출 관리', description: isDemo ? '시간대·테이블별 매출' : 'POS 연결 상태', Icon: BarChart3 },
-  { path: '/pay', label: '급여 관리', description: '월별 정산과 명세서', Icon: Coins },
-  { path: '/staff', label: '직원 관리', description: '직원 목록과 등록', Icon: Users },
-]
-
-export function Home() {
-  const { staff, shifts, presets, refresh } = useOperations()
-  const today = dateKey(new Date())
-  const month = today.slice(0, 7)
-  const [payroll, setPayroll] = useState<PayrollRow[]>()
-  useEffect(() => {
-    let active = true
-    api<PayrollRow[]>('/payroll?month=' + month).then(rows => {
-      if (active) setPayroll(rows)
-    }).catch(() => { if (active) setPayroll(undefined) })
-    return () => { active = false }
-  }, [shifts, month])
-  const todayShifts = shifts.filter(shift => shift.date === today).sort((a, b) => a.start.localeCompare(b.start))
-  const summary = [
-    { label: '오늘 근무', value: new Set(todayShifts.map(shift => shift.staffId)).size + '명', Icon: CalendarDays },
-    { label: '이번 달 근무시간', value: payroll ? duration(payroll.reduce((sum, row) => sum + row.minutes, 0)) : '—', Icon: Clock },
-    { label: '이번 달 기본급', value: payroll ? money(payroll.reduce((sum, row) => sum + row.pay, 0)) : '—', Icon: Coins },
-    { label: '재직 직원', value: staff.filter(s=>!s.employment || s.employment==='ACTIVE').length + '명', Icon: Users },
-  ]
-  return (
-    <>
-      <header className="home-heading">
-        <h2>매장 현황</h2>
-        <p className="muted">{isDemo ? '예시 근무와 급여를 확인할 수 있습니다.' : new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'})}</p>
-      </header>
-
-      <dl className="grid home-stats" aria-label="근무 요약">
-        {summary.map(({ Icon, label, value }) => (
-          <div key={label} className="stat">
-            <dt><Icon size={19} aria-hidden="true" />{label}</dt>
-            <dd>{value}</dd>
+export function Home(){
+  const { staff, shifts, history, refresh }=useOperations()
+  const navigate=useNavigate()
+  const [now,setNow]=useState(new Date())
+  useEffect(()=>{
+    const update=()=>setNow(new Date())
+    const id=setInterval(update,15000)
+    document.addEventListener('visibilitychange',update)
+    return ()=>{
+      clearInterval(id)
+      document.removeEventListener('visibilitychange',update)
+    }
+  },[])
+  const today=storeToday()
+  const month=today.slice(0,7)
+  const [payroll,setPayroll]=useState<PayrollRow[]|null>()
+  useEffect(()=>{
+    let active=true
+    setPayroll(undefined)
+    const request=isDemo?api<PayrollRow[]>('/payroll?month='+month):api<{rows:PayrollRow[]}>('/payroll/review?month='+month).then(r=>r.rows)
+    request.then(rows=>{if(active)setPayroll(rows)}).catch(()=>{if(active)setPayroll(null)})
+    return ()=>{active=false}
+  },[shifts,month])
+  const total=payroll?.reduce((n,r)=>n+r.pay,0)??0
+  const allowance=payroll?.reduce((n,r)=>n+holidayPay(r),0)??0
+  const pending=payroll?.filter(needsReview).length
+  const warnings=staff.filter(p=>rateNotice(p,history,today))
+  const breaks=shifts.filter(s=>s.date.startsWith(month)&&breakNotice(s)).sort((a,b)=>a.date.localeCompare(b.date))
+  return <div className="daily">
+    <header className="cafe-hero"><h2>매장 <span>한눈에 보기</span></h2><p>{now.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'long'})}</p></header>
+    <div className="daily-overview">
+    <section className="today-track">
+      <div className="line"><h3>오늘 근무 일정 <small>근무표 기준</small></h3><Link to={'/schedule?date='+today}>근무표 보기 <ChevronRight/></Link></div>
+      <DayTrack day={today} rows={shifts} now={now.toLocaleTimeString('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+        onPick={s=>navigate('/schedule?date='+s.date+'&staff='+s.staffId)}/>
+    </section>
+    <div className="daily-columns">
+      <section><h3>확인이 필요한 항목</h3>
+        {!isDemo && <WorkChanges refresh={refresh}/>}
+        <Link className="task" to="/pay"><Coins/>주휴수당 검토<b>{pending===undefined?'—':pending+'명'}</b><ChevronRight/></Link>
+        <details className="inbox">
+          <summary className="task"><Clock3/>이달 휴게시간 확인<b>{breaks.length}건</b><ChevronRight/></summary>
+          <div className="check-list">
+            {!breaks.length && <p>확인할 근무가 없습니다.</p>}
+            {breaks.map(s=><Link key={s.id} to={'/schedule?date='+s.date+'&staff='+s.staffId}>
+              {s.date.slice(5).replace('-','/')} · {staff.find(p=>p.id===s.staffId)?.name} · {s.start}–{s.end<=s.start?'익일 ':''}{s.end}
+              <small>{breakNotice(s)}</small>
+            </Link>)}
           </div>
-        ))}
-      </dl>
-      {!isDemo && <WorkChanges refresh={refresh} />}
-
-      <section className="home-shortcut-section" aria-labelledby="home-shortcuts">
-        <h3 id="home-shortcuts">바로가기</h3>
-        <div className="grid home-shortcuts">
-          {shortcuts.map(({ path, label, description, Icon }) => (
-            <Link key={path} to={path} className="home-shortcut">
-              <span className="home-shortcut-icon"><Icon size={20} aria-hidden="true" /></span>
-              <span><strong>{label}</strong><small>{description}</small></span>
-              <ChevronRight size={16} aria-hidden="true" className="home-shortcut-arrow" />
-            </Link>
-          ))}
-        </div>
+        </details>
+        <Link className="task" to="/staff"><Users/>올해·내년 시급 확인<b>{warnings.length}명</b><ChevronRight/></Link>
       </section>
-
-      {isDemo && <HomeSalesTrend />}
-
-      <div className="home-details">
-        <section className="panel">
-          <h3>오늘 근무 일정</h3>
-          {todayShifts.length === 0 && <p className="empty">오늘 등록된 근무가 없습니다. <Link to="/schedule">근무표 보기</Link></p>}
-          {todayShifts.map(shift => (
-            <div key={shift.id} className="operation-row">
-              <strong>{staff.find(person => person.id === shift.staffId)?.name}</strong>
-              <span>{shiftName(shift,presets)} {shift.start}–{shift.end<=shift.start?'익일 ':''}{shift.end}</span>
-            </div>
-          ))}
-        </section>
-        <section className="panel">
-          <h3>매출 연동 상태</h3>
-          <Link to="/sales?view=pos" className="home-status-link">
-            <Plug size={18} aria-hidden="true" />
-            <span><strong>POS 미연결</strong><small>연동 상태 보기</small></span>
-            <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        </section>
-      </div>
-    </>
-  )
+      <section>
+        <div className="line"><h3>이번 달 예상 급여</h3><Link to="/pay">급여 보기 <ChevronRight/></Link></div>
+        {payroll?<><div className="salary-graph">
+          <div className="ring" data-filled={total>0} aria-hidden="true" style={{background:total?'conic-gradient(#d69943 '+allowance*100/total+'%, #21533f 0)':'#dadbd0'}}><Coins/></div>
+          <div><strong>{money(total)}</strong><p>기본급 <b>{money(total-allowance)}</b></p><p>주휴수당 <b>{money(allowance)}</b></p></div>
+        </div><p className="muted">총 {duration(payroll.reduce((n,r)=>n+r.minutes,0))}{pending?' · 검토 전 주휴수당 제외':''}</p></>:payroll===null?<button className="secondary" onClick={()=>void refresh()}>급여 다시 불러오기</button>:<Loading compact label="급여 집계 중"/>}
+      </section>
+    </div>
+    </div>
+    <div className="paper-tools"><Link to="/schedule?add=1"><CalendarDays/>근무 추가</Link><Link to="/staff"><Users/>직원 관리</Link></div>
+    {isDemo && <HomeSalesTrend/>}
+  </div>
 }

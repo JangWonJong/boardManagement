@@ -26,16 +26,24 @@ class AccountSecurity {
         return new BCryptPasswordEncoder(12);
     }
 
+    private static final class VersionedUser extends User {
+        final int passwordVersion;
+        VersionedUser(String name, String hash, String role, int version) {
+            super(name,hash,org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_"+role));
+            passwordVersion=version;
+        }
+    }
+
     @Bean
     UserDetailsService users(JdbcTemplate db, @Value("${server.address}") String bind,
                              @Value("${spring.datasource.url}") String url) {
         boolean local = bind.equals("127.0.0.1") &&
             url.equals("jdbc:postgresql://127.0.0.1:54329/boardgame");
         return name -> db.query("""
-            SELECT username, password_hash, role FROM accounts
+            SELECT username, password_hash, role, password_version FROM accounts
             WHERE COALESCE(login_name, username) = ? AND (NOT local_only OR ?) AND (role='OWNER' OR staff_status(employee_id,store_today())='ACTIVE')
-            """, (rs, i) -> User.withUsername(rs.getString("username"))
-                .password(rs.getString("password_hash")).roles(rs.getString("role")).build(),
+            """, (rs, i) -> new VersionedUser(rs.getString("username"),rs.getString("password_hash"),
+                rs.getString("role"),rs.getInt("password_version")),
                 name, local).stream().findFirst().orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
     }
 
@@ -44,10 +52,11 @@ class AccountSecurity {
         http.addFilterBefore((request,response,chain) -> {
             var session = ((HttpServletRequest)request).getSession(false);
             var auth = SecurityContextHolder.getContext().getAuthentication();
-            if (session != null && auth != null && session.getAttribute("passwordVersion") instanceof Integer version &&
+            if (session != null && auth != null && auth.getPrincipal() instanceof UserDetails &&
+                (!(session.getAttribute("passwordVersion") instanceof Integer version) ||
                 !Boolean.TRUE.equals(db.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=? AND staff_status(employee_id,store_today())='ACTIVE')",
-                    Boolean.class,auth.getName(),version))) {
+                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=? AND (role='OWNER' OR staff_status(employee_id,store_today())='ACTIVE'))",
+                    Boolean.class,auth.getName(),version)))) {
                 session.invalidate();
                 SecurityContextHolder.clearContext();
             }
@@ -61,10 +70,8 @@ class AccountSecurity {
             .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, e) -> res.setStatus(401)))
             .formLogin(form -> form.loginPage("/api/v1/login")
                 .successHandler((req, res, auth) -> {
-                    if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_EMPLOYEE"))) {
-                        req.getSession().setAttribute("passwordVersion",db.queryForObject(
-                            "SELECT password_version FROM accounts WHERE username=?", Integer.class,auth.getName()));
-                    } else req.getSession().removeAttribute("passwordVersion");
+                    var user = (VersionedUser) auth.getPrincipal();
+                    req.getSession().setAttribute("passwordVersion",user.passwordVersion);
                     res.setStatus(204);
                 })
                 .failureHandler((req, res, ex) -> res.setStatus(401)))

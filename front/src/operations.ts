@@ -30,7 +30,15 @@ export function shiftName(shift: Pick<Shift,'start'|'end'|'breakMinutes'>, prese
   return matches.length === 1 ? matches[0].name : ''
 }
 export type PaidShift = Shift & { approvalId?: number | null; minutes?:number; pay?:number }
-export type PayrollRow = { person: Employee; entries: PaidShift[]; minutes: number; pay: number }
+export type HolidayInput = {
+  holiday:string; weekStart:string; periodDays:number; contractMinutes:number; ordinaryDays:number; wage:number
+  attendance:'PENDING'|'ATTENDED'|'ABSENT'|'NO_WEEK'
+}
+export const holidayResult = {PENDING:'확인 대기',NO_WEEK:'근로관계 1주 미충족',ABSENT:'결근',UNDER_15:'주 평균 15시간 미만',ELIGIBLE:'지급 대상'}
+type HolidayReview = {id:number; stale:boolean; weeks:{input:HolidayInput;result:keyof typeof holidayResult;amount:number}[]}
+export const holidayPay=(r:PayrollRow)=>r.holiday && !r.holiday.stale ? r.holiday.weeks.reduce((n,w)=>n+w.amount,0) : 0
+export const needsReview=(r:PayrollRow)=>r.holiday ? r.holiday.stale || r.holiday.weeks.some(w=>w.result==='PENDING') : r.entries.length>0
+export type PayrollRow = { holiday?:HolidayReview|null; person: Employee; entries: PaidShift[]; minutes: number; pay: number }
 type Records = { history: StaffEvent[]; grades: PayGrade[]; staff: Employee[]; shifts: Shift[] }
 
 export const isDemo = import.meta.env.MODE === 'demo'
@@ -105,6 +113,7 @@ export function useOperationsStore() {
   }
   useEffect(() => { void refreshPresets() }, [])
   const [records, setRecords] = useState<Records>({ history: [], grades: [], staff: [], shifts: [] })
+  const [initializing,setInitializing]=useState(true)
   const [loading, setLoading] = useState(true)
   const [connectionError, setConnectionError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -118,6 +127,7 @@ export function useOperationsStore() {
     } catch {
       setConnectionError('운영 기록을 불러올 수 없습니다. 서버 연결을 확인해 주세요.')
     } finally {
+      setInitializing(false)
       setLoading(false)
     }
   }
@@ -140,7 +150,7 @@ export function useOperationsStore() {
     }
   }
 
-  return { ...records, presets, presetError, refreshPresets, mutate, loading: loading || saving, connectionError, refresh }
+  return { initializing, ...records, presets, presetError, refreshPresets, mutate, loading: loading || saving, connectionError, refresh }
 }
 
 export function useOperations() {
@@ -157,5 +167,5 @@ export function shiftLength(start: string, end: string) {
   return difference <= 0 ? difference + 1440 : difference
 }
 
-export const paidMinutes = (shift: Shift) => shiftLength(shift.start, shift.end) - shift.breakMinutes
+export const paidMinutes = (shift: Pick<Shift,'start'|'end'|'breakMinutes'>) => shiftLength(shift.start, shift.end) - shift.breakMinutes
 export const shiftPay = (shift: Shift) => Math.round(paidMinutes(shift) * shift.wage / 60)

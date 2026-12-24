@@ -31,7 +31,10 @@ public class OperationsController {
 
     private final PayrollBook book;
 
-    public OperationsController(JdbcTemplate db, EmployeeAccess access, PayrollBook book) {
+    private final WeeklyHoliday holidays;
+
+    public OperationsController(JdbcTemplate db, EmployeeAccess access, PayrollBook book, WeeklyHoliday holidays) {
+        this.holidays=holidays;
         this.book = book;
         this.access = access;
         this.db = db;
@@ -56,7 +59,7 @@ public class OperationsController {
     ) {}
     record PaidShift(long id, long staffId, LocalDate date, String start, String end, int breakMinutes,
                      int wage, Long approvalId, int minutes, long pay) {}
-    record PayrollRow(Employee person, List<PaidShift> entries, long minutes, long pay) {}
+    record PayrollRow(Employee person, List<PaidShift> entries, long minutes, long pay, WeeklyHoliday.Review holiday) {}
 
     private static final String TIME = "(?:[01][0-9]|2[0-3]):[0-5][0-9]";
     record PatternDay(@NotNull @Min(0) @Max(6) Integer weekday,
@@ -393,8 +396,8 @@ public class OperationsController {
             WHERE a.username = ? AND a.role = 'EMPLOYEE'
             """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
         var frozen = book.snapshot(month,person.id());
-        if (frozen != null) return frozen.isEmpty() ? summarize(person,List.of()) : frozen.get(0);
-        return summarize(person, settled(month, person.id()));
+        if (frozen != null) return frozen.isEmpty() ? summarize(person,List.of(),null) : frozen.get(0);
+        return summarize(person, settled(month, person.id()),month);
     }
 
     @GetMapping("/payroll")
@@ -405,7 +408,7 @@ public class OperationsController {
         var entries = settled(month, null);
         Map<Long, List<PaidShift>> byEmployee = new HashMap<>();
         entries.forEach(shift -> byEmployee.computeIfAbsent(shift.staffId(), key -> new ArrayList<>()).add(shift));
-        return employees().stream().map(person -> summarize(person, byEmployee.getOrDefault(person.id(), List.of()))).toList();
+        return employees().stream().map(person -> summarize(person, byEmployee.getOrDefault(person.id(), List.of()),month)).toList();
     }
 
     @GetMapping("/me/statement")
@@ -419,6 +422,19 @@ public class OperationsController {
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PayrollBook.Review review(@RequestParam YearMonth month) {
         return book.review(month,payroll(month));
+    }
+
+    @PostMapping("/payroll/weekly-holidays")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void saveHoliday(java.security.Principal principal,@RequestParam YearMonth month,
+                            @Valid @RequestBody WeeklyHoliday.Request request) {
+        book.lock();
+        if (book.closedAt(month)!=null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"확정된 달의 주휴수당은 변경할 수 없습니다.");
+        if (!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT FROM employees WHERE id=?)",Boolean.class,request.staffId())))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"직원을 찾을 수 없습니다.");
+        holidays.save(month,request,settled(month,request.staffId()),principal.getName());
     }
 
     @PostMapping("/payroll/close")
@@ -462,9 +478,10 @@ public class OperationsController {
             month.atDay(1), month.plusMonths(1).atDay(1), staffId, staffId);
     }
 
-    private PayrollRow summarize(Employee person, List<PaidShift> work) {
+    private PayrollRow summarize(Employee person, List<PaidShift> work, YearMonth month) {
+        var holiday=month==null ? null : holidays.load(month,person.id(),work);
         return new PayrollRow(person, work, work.stream().mapToLong(PaidShift::minutes).sum(),
-            work.stream().mapToLong(PaidShift::pay).sum());
+            work.stream().mapToLong(PaidShift::pay).sum() + (holiday==null ? 0 : holiday.amount()),holiday);
     }
 
     private long lockEmployees(long shiftId, Long next) {

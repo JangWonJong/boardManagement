@@ -332,7 +332,39 @@ try {
   const closePath='/payroll/close?month=2025-01'
   const reopenPath='/payroll/reopen?month=2025-01'
   const statement='/me/statement?month=2025-01'
+  const holidayPath='/payroll/weekly-holidays?month=2025-01'
+  const draft=(await owner(reviewPath)).rows
+  await owner(closePath,409,{revision:0,rows:draft})
+  const holidayRows=(row)=>({
+    staffId:row.person.id,entries:row.entries,previousId:row.holiday?.id??0,
+    weeks:['05','12','19','26'].map((d,i)=>({
+      holiday:'2025-01-'+d,weekStart:['2024-12-30','2025-01-06','2025-01-13','2025-01-20'][i],
+      contractMinutes:[3600,3599,5400,900][i],ordinaryDays:i===3?5:20,periodDays:i===3?7:28,
+      wage:12000,attendance:row.person.id===hr.id?['NO_WEEK','ATTENDED','ABSENT','ATTENDED'][i]:'NO_WEEK'
+    }))
+  })
+  const check=holidayRows(draft.find(r=>r.person.id===hr.id))
+  await rehired(holidayPath,403,check)
+  await owner(holidayPath,400,{...check,weeks:check.weeks.map(w=>({...w,ordinaryDays:0}))})
+  await owner(holidayPath,400,{...check,weeks:check.weeks.map(w=>check.weeks[0])})
+  for(const row of draft.filter(r=>r.entries.length)){
+    const body=holidayRows(row)
+    if(row.person.id===hr.id){
+      body.weeks[0].attendance='ATTENDED'
+      body.weeks[2].attendance='PENDING'
+      await owner(holidayPath,204,body)
+      const temp=await owner(reviewPath)
+      const test=temp.rows.find(r=>r.person.id===hr.id)
+      assert.deepEqual(test.holiday.weeks.map(w=>w.amount),[36000,0,0,36000])
+      await owner(closePath,409,{revision:0,rows:temp.rows})
+      await owner(holidayPath,409,check)
+      await owner(holidayPath,204,holidayRows(test))
+    }else await owner(holidayPath,204,body)
+  }
   const monthData=await owner(reviewPath)
+  const holiday=monthData.rows.find(r=>r.person.id===hr.id).holiday
+  assert.deepEqual(holiday.weeks.map(w=>w.result),['NO_WEEK','UNDER_15','ABSENT','ELIGIBLE'])
+  console.log('PASS weekly holiday 15-hour boundary, shortened period, attendance and review guard')
   const payload={revision:0,rows:monthData.rows}
   await rehired(reviewPath,403)
   await rehired(closePath,403,payload)
@@ -359,7 +391,8 @@ try {
   await owner(presets+'/'+testLabel.id,204,undefined,'DELETE')
   assert.equal(ownStatement.closedAt,frozen.revisions[0].closedAt)
   assert.deepEqual(ownStatement.row,monthData.rows.find(row=>row.person.id===hr.id))
-  assert.equal(ownStatement.row.pay,51000)
+  assert.equal(ownStatement.row.pay,87000)
+  await owner(holidayPath,409,check)
   assert.equal((await rehired(statement+'&staffId=1')).row.person.id,hr.id)
   await rehired(mine,409,body)
   await rate(15500,'2025-01-01',409)
@@ -395,12 +428,31 @@ try {
   const corrected=await owner(reviewPath)
   assert.equal(corrected.revisions[0].reopenReason,'근무시간 정정')
   assert.equal(corrected.rows.find(r=>r.person.id===hr.id).pay,64000)
-  await owner(closePath,204,{revision,rows:corrected.rows})
+  const stale=corrected.rows.find(r=>r.person.id===hr.id)
+  assert.equal(stale.holiday.stale,true)
+  await owner(closePath,409,{revision,rows:corrected.rows})
+  await owner(holidayPath,204,holidayRows(stale))
+  await owner(closePath,204,{revision,rows:(await owner(reviewPath)).rows})
   await owner(reopenPath,409,{revision,reason:'오래된 화면'})
   assert.equal((await owner(reviewPath)).revisions.length,2)
   await owner(payment,409,mark)
   assert.equal((await owner(reviewPath)).payments.length,0)
   console.log('PASS manual payment permissions, duplicate prevention, correction, closing lock and reclose')
+  const ownPassword='/owner/password'
+  const ownerChange={currentPassword:'isolated-test-only',newPassword:'temporary-test-2026'}
+  const olderSession=await login('boss')
+  await rehired(ownPassword,403,ownerChange)
+  await owner('/me/password',403,ownerChange)
+  await owner(ownPassword,400,{...ownerChange,currentPassword:'incorrect'})
+  await owner(ownPassword,400,{...ownerChange,newPassword:'short'})
+  await owner(ownPassword,400,{...ownerChange,newPassword:ownerChange.currentPassword})
+  await owner(ownPassword,204,ownerChange)
+  await owner('/staff',200)
+  await olderSession('/staff',401)
+  await login('boss',ownerChange.currentPassword,401)
+  const changedOwner=await login('boss',ownerChange.newPassword)
+  await changedOwner('/staff',200)
+  console.log('PASS owner password, session revocation, employee isolation')
   console.log('PASS closing race, immutable snapshots, protected writes, personal statements, reopen and reclose')
 } catch (error) {
   console.error(logs.split('\n').filter(line=>/ERROR|Caused by:/.test(line)).slice(-6))

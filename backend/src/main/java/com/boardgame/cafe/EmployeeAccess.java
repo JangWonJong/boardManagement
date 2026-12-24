@@ -46,11 +46,11 @@ class EmployeeAccess {
     record PasswordChange(@NotBlank @Size(max=72) String currentPassword,
                           @NotBlank @Size(min=8,max=72) String newPassword) {}
 
-    @PostMapping("/me/password")
+    @PostMapping({"/me/password", "/owner/password"})
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void change(@RequestBody @Valid PasswordChange input, Principal principal, HttpSession session) {
         String name = principal.getName();
-        String hash = db.queryForObject("SELECT password_hash FROM accounts WHERE username=? AND role='EMPLOYEE'",
+        String hash = db.queryForObject("SELECT password_hash FROM accounts WHERE username=?",
             String.class, name);
         if (input.currentPassword().getBytes(StandardCharsets.UTF_8).length > 72 ||
             !encoder.matches(input.currentPassword(),hash))
@@ -60,7 +60,7 @@ class EmployeeAccess {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "기존과 다른 비밀번호를 8자 이상, 72바이트 이내로 입력해 주세요.");
         var versions = db.queryForList("""
             UPDATE accounts SET password_hash=?, initial_password=false, password_version=password_version+1
-            WHERE username=? AND role='EMPLOYEE' AND password_hash=? RETURNING password_version
+            WHERE username=? AND password_hash=? RETURNING password_version
             """,Integer.class,encoder.encode(input.newPassword()),name,hash);
         if (versions.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "다시 로그인해 주세요.");
         session.setAttribute("passwordVersion",versions.get(0));

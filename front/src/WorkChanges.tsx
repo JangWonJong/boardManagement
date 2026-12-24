@@ -1,3 +1,4 @@
+import {CalendarClock,ChevronRight} from 'lucide-react'
 import { duration } from './pages/PayStatement'
 import { useFeedback } from './Feedback'
 import { FormTimes, Reason } from './InputOptions'
@@ -39,6 +40,7 @@ export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entri
   const { ask,toast } = useFeedback()
   const employee = entries !== undefined
   const path = employee ? '/me/work-changes' : '/work-changes'
+  const [loaded,setLoaded]=useState(false)
   const [rows, setRows] = useState<Change[]>([])
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -50,7 +52,7 @@ export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entri
   useEffect(() => {
     let active = true
     api<Change[]>(path + (employee ? '' : '?status=PENDING'))
-      .then(result => { if (active) setRows(result) })
+      .then(result => { if (active) {setRows(result);setLoaded(true)} })
       .catch(() => { if (active) setError('요청을 불러올 수 없습니다.') })
     return () => { active = false }
   }, [path, employee, version])
@@ -88,7 +90,7 @@ export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entri
     })
   }
 
-  return <div className="changes">
+  const content = <div className="changes">
     <div className="line"><strong>{employee ? '근무시간 변경 신청' : '근무 변경 승인 대기 · '+rows.length+'건'}</strong>
       <button disabled={busy} onClick={reload}>새로고침</button></div>
     {closed && <p>정산이 확정된 달은 변경 신청이 제한됩니다.</p>}
@@ -120,4 +122,8 @@ export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entri
         </div>)}
     </article>)}
   </div>
+  return employee ? content : <details className="inbox">
+    <summary className="task"><CalendarClock/>근무 변경 요청<b>{error?'확인 필요':loaded?rows.length+'건':'조회 중'}</b><ChevronRight/></summary>
+    {content}
+  </details>
 }

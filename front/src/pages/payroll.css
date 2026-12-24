@@ -46,3 +46,29 @@ button.pay-action { color:#175541; background:white; border:1px solid #d6e4db }
 .payment-badge[data-paid=true] { color:#16513e; background:#def3e9 }
 .payment-controls { display:grid; gap:6px; justify-items:start; margin:10px 0 }
 .payment-controls small { color:#56675d; overflow-wrap:anywhere }
+
+.holiday-total,.holiday-status,.holiday-form { font-size:14px; color:#214939; line-height:1.6; word-break:keep-all }
+.holiday-total { background:#edf6f0; border-radius:12px; padding:12px 16px }
+.holiday-status,.holiday-fill { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0 }
+.holiday-form { background:#f4f8f5; border:1px solid #d6e7dd; border-radius:14px; padding:clamp(10px,2vw,20px); margin-bottom:16px }
+.holiday-form fieldset { border:0; padding:0; margin:0; min-width:0 }
+.holiday-form :is(input:not([type=checkbox]),select) { display:block; width:100%; min-width:0; font-size:16px; padding:9px 6px; background:white; border:1px solid #cfddd4; border-radius:8px; color:#173e32 }
+.holiday-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:10px 0 }
+.holiday-form label { display:block; min-width:0; font-size:13px; font-weight:600 }
+.holiday-form small { font-size:12px; color:#526359 }
+.holiday-week { background:white; padding:12px; border-radius:12px; margin:12px 0; border:1px solid #d6e7dd }
+.holiday-week .line { flex-wrap:wrap }
+.holiday-fill { align-items:flex-end }
+.holiday-fill b { width:100% }
+.holiday-check { margin:14px 0 }
+.holiday-form [role=alert],.holiday-total strong { color:#953137 }
+.holiday-form button:disabled { opacity:.5 }
+@media(min-width:840px) {
+  .holiday-week .holiday-fields { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+@media(max-width:480px) {
+  .holiday-fill > * { width:100% }
+  .holiday-form .operation-primary { width:100% }
+  .personal .my-pay { grid-template-columns:1fr }
+  .personal .my-pay .pay-action { grid-area:auto; margin-top:10px }
+}

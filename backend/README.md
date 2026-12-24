@@ -152,3 +152,9 @@ Flyway V7은 pay_grades 테이블과 employees.grade_id 외래 키를 추가한�
 - GET /api/v1/payroll/review?month=YYYY-MM의 payments는 현재 확정 건의 지급 이력을 최신순으로 반환한다. 직원별 첫 기록으로 현재 상태를 판단하며 기록이 없으면 지급 대기다.
 - POST /api/v1/payroll/payment?month=YYYY-MM에 revision, staffId, paid, previousId를 보낸다. previousId는 해당 직원의 가장 최근 기록 ID이며 최초는 0이다. 기록을 취소할 때는 reason이 필요하다.
 - 활성 지급 기록이 있는 동안 정산 해제가 제한된다. 잘못 기록했다면 사유를 입력해 취소한다. 다시 확정한 정산에는 이전 지급 상태를 승계하지 않는다. 이전 이력은 payroll_payment_events에 남는다.
+
+## V12 주휴 검토
+
+- POST /api/v1/payroll/weekly-holidays?month=YYYY-MM은 사장님 전용이다. staffId, previousId(최초 0), 검토한 entries와 weeks를 전송한다. 서버가 대상 주와 금액을 다시 계산한다.
+- weekly_holiday_reviews에 검토 이력을 추가한다. 급여 행의 pay는 기본급과 검토된 주휴수당의 합이며 entries의 pay는 기본급이다. 기본급은 주휴수당을 더하기 전의 근무별 금액으로 유지한다.
+- 이전 검토와 같은 달의 근무 내역이 다르면 stale로 표시하고 주휴수당 합산에서 제외한다. 미검토·재검토 상태에서 마감할 수 없다. V12 이전에 마감한 명세서는 당시의 기본급을 유지한다.
