@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { CircleAlert, CircleCheck, MessageSquareText, ShieldQuestion, X } from 'lucide-react'
 import './feedback.css'
 
-type Question = { title:string; detail:string; action:string; danger?:boolean; reason?:boolean }
+type Question = { title:string; detail:string; action:string; danger?:boolean; reason?:boolean; reasonLabel?:string }
 type Answer = (value:string|null)=>void
 type FeedbackApi = {
   ask: (question:Question)=>Promise<string|null>
@@ -71,9 +71,9 @@ function Confirm({question:q,finish}:{question:Question;finish:Answer}) {
     }}>
       <div className="confirm-title"><Icon size={22}/><h3 id="confirm-title">{q.title}</h3></div>
       <p id="confirm-detail">{q.detail}</p>
-      {q.reason && <label>반려 사유
+      {q.reason && <label>{q.reasonLabel ?? '반려 사유'}
         <textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={300} required
-          placeholder="직원에게 전달할 사유를 적어 주세요."/>
+          placeholder={q.reasonLabel ? '수정이 필요한 이유를 입력해 주세요.' : '직원에게 전달할 사유를 적어 주세요.'}/>
         <small>{reason.length} / 300</small>
       </label>}
       <div className="confirm-actions">

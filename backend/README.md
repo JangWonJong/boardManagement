@@ -136,3 +136,19 @@ Flyway V7은 pay_grades 테이블과 employees.grade_id 외래 키를 추가한�
 - POST /api/v1/staff/{id}/employment 에 status(ACTIVE, LEAVE, LEFT)와 effectiveOn을 보낸다. 해당 날짜부터 적용한다. 재직 기간과 충돌하는 근무가 있으면 저장을 거부한다. 퇴사 직원을 재입사 처리하면 기존 직원 ID와 계정을 사용한다.
 - PUT /api/v1/staff/{id}에서 시급을 변경할 때 wageFrom을 함께 지정한다. 출근일 기준 해당 날짜부터 다음 적용일 직전까지 기존 근무와 신규 근무에 반영한다. 승인된 시간은 고정하고 승인 대기 건의 시급이 바뀌면 전체 요청을 거부한다. 같은 날짜를 정정하면 마지막 입력이 우선하며 이전 값도 GET /api/v1/staff-history에 남는다. 오늘은 한국 표준시 기준이다.
 - 배포 시 Spring Boot가 Flyway를 실행한다. 서버 버전을 확인한 뒤 프론트를 배포한다.
+
+## V10 월별 기본급 정산과 명세서
+
+서버 시작 시 Flyway가 payroll_closings 테이블과 확정한 근무 기록을 보호하는 트리거를 만든다. 기존 월은 미확정 상태로 유지한다.
+
+- 사장 계정으로 GET /api/v1/payroll/review?month=YYYY-MM에서 정산 내역과 승인 대기·미종료 근무를 확인한다. 근무가 없거나 대기 또는 미종료 건이 남아 있으면 확정할 수 없다.
+- POST /api/v1/payroll/close?month=YYYY-MM에 검토한 rows와 revision을 보낸다. 검토 이후 내역이 바뀌면 다시 조회한다. 확정 시 직원명, 근무별 시급, 시간과 금액을 보관한다.
+- 수정이 필요하면 POST /api/v1/payroll/reopen?month=YYYY-MM에 revision과 해제 사유인 reason을 보낸다. 수정 후 다시 확정하며 이전 확정 기록은 보존한다.
+- 직원은 GET /api/v1/me/statement?month=YYYY-MM으로 본인 내역만 조회한다. 명세서 금액은 휴게시간을 제외한 기본급이며 수당, 공제, 실제 지급액은 포함하지 않는다.
+
+## V11 지급 완료 기록
+
+- 사장님이 확정된 월의 근무가 있는 직원만 지급 완료로 기록한다. 송금 기능은 제공하지 않는다.
+- GET /api/v1/payroll/review?month=YYYY-MM의 payments는 현재 확정 건의 지급 이력을 최신순으로 반환한다. 직원별 첫 기록으로 현재 상태를 판단하며 기록이 없으면 지급 대기다.
+- POST /api/v1/payroll/payment?month=YYYY-MM에 revision, staffId, paid, previousId를 보낸다. previousId는 해당 직원의 가장 최근 기록 ID이며 최초는 0이다. 기록을 취소할 때는 reason이 필요하다.
+- 활성 지급 기록이 있는 동안 정산 해제가 제한된다. 잘못 기록했다면 사유를 입력해 취소한다. 다시 확정한 정산에는 이전 지급 상태를 승계하지 않는다. 이전 이력은 payroll_payment_events에 남는다.

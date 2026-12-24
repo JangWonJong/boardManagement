@@ -5,6 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 export type ShiftPreset = { id: number; name: string } & (
   { dayMask: number } | { dayMask: null; start: string; end: string; breakMinutes: number }
 )
+export const rosterFilterKey = 'cafe.schedule.staffId'
 export type PayGrade = { id: number; name: string; wage: number }
 export type Employment = 'ACTIVE' | 'BEFORE' | 'LEAVE' | 'LEFT'
 export type Employee = { id: number; name: string; wage: number; gradeId?: number | null
@@ -22,7 +23,13 @@ export function wageOn(person:Employee, history:StaffEvent[], date:string) {
 }
 export const storeToday = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
 export type Shift = { id: number; staffId: number; date: string; start: string; end: string; breakMinutes: number; wage: number }
-export type PaidShift = Shift & { approvalId?: number | null }
+// A label is a view of the current settings. Never guess between identical presets.
+export function shiftName(shift: Pick<Shift,'start'|'end'|'breakMinutes'>, presets: ShiftPreset[]) {
+  const matches = presets.filter(p => p.dayMask === null && p.start === shift.start &&
+    p.end === shift.end && p.breakMinutes === shift.breakMinutes)
+  return matches.length === 1 ? matches[0].name : ''
+}
+export type PaidShift = Shift & { approvalId?: number | null; minutes?:number; pay?:number }
 export type PayrollRow = { person: Employee; entries: PaidShift[]; minutes: number; pay: number }
 type Records = { history: StaffEvent[]; grades: PayGrade[]; staff: Employee[]; shifts: Shift[] }
 

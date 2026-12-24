@@ -327,6 +327,81 @@ try {
   await owner('/staff/'+single.id,204,undefined,'DELETE')
   await login('삭제확인','0000',401)
   console.log('PASS staff signup, duplicate rollback, schedule, payroll, rename and password change')
+
+  const reviewPath='/payroll/review?month=2025-01'
+  const closePath='/payroll/close?month=2025-01'
+  const reopenPath='/payroll/reopen?month=2025-01'
+  const statement='/me/statement?month=2025-01'
+  const monthData=await owner(reviewPath)
+  const payload={revision:0,rows:monthData.rows}
+  await rehired(reviewPath,403)
+  await rehired(closePath,403,payload)
+  await owner('/payroll/close?month=2022-01',409,{revision:0,rows:[]})
+  await owner('/payroll/close?month=2027-02',409,{revision:0,rows:[]})
+  await owner(closePath,409,{revision:0,rows:[]})
+  const targetShift=(await hpay()).entries[1]
+  const body={shiftId:targetShift.id,requestedStart:'2025-01-15T10:00',requestedEnd:'2025-01-15T11:30',reason:'연장'}
+  const pendingClose=await rehired(mine,201,body)
+  assert.equal((await owner(reviewPath)).pending,1)
+  await owner(closePath,409,payload)
+  await owner(reject(pendingClose.id),200,{note:'시간 확인'})
+  const alsoOwner=await login('boss')
+  const attempts=await Promise.all([owner,alsoOwner].map(call=>call(closePath,null,payload)))
+  assert.deepEqual(attempts.sort(),[204,409])
+  const frozen=await owner(reviewPath)
+  const revision=frozen.revisions[0].id
+  assert.deepEqual(frozen.rows,monthData.rows)
+  const sampleEntry=(await rehired(statement)).row.entries[0]
+  const testLabel=await owner(presets,201,{name:'오픈 테스트', start:sampleEntry.start, end:sampleEntry.end, breakMinutes:sampleEntry.breakMinutes})
+  const ownStatement=await rehired(statement)
+  assert(ownStatement.presets.some(p=>p.name==='오픈 테스트'))
+  assert(ownStatement.presets.every(p=>p.dayMask===null && ownStatement.row.entries.some(s=>s.start===p.start && s.end===p.end && s.breakMinutes===p.breakMinutes)))
+  await owner(presets+'/'+testLabel.id,204,undefined,'DELETE')
+  assert.equal(ownStatement.closedAt,frozen.revisions[0].closedAt)
+  assert.deepEqual(ownStatement.row,monthData.rows.find(row=>row.person.id===hr.id))
+  assert.equal(ownStatement.row.pay,51000)
+  assert.equal((await rehired(statement+'&staffId=1')).row.person.id,hr.id)
+  await rehired(mine,409,body)
+  await rate(15500,'2025-01-01',409)
+  assert.equal((await owner('/staff-history')).filter(h=>h.staffId===hr.id && h.wage===15500).length,0)
+  await owner('/shifts',409,hourRow('2025-01-20'))
+  await owner('/shifts/'+targetShift.id,409,undefined,'DELETE')
+  await owner('/shifts/'+targetShift.id,409,hourRow('2025-04-09'),'PUT')
+  const [outside]=await owner('/shifts',201,hourRow('2025-04-10'))
+  await owner('/shifts/'+outside.id,409,hourRow('2025-01-20'),'PUT')
+  await owner('/shifts/selection',409,{action:'UPDATE',rows:[targetShift],start:'10:00',end:'12:30',breakMinutes:0})
+  await owner(batch,409,{rows:[hourRow('2025-04-11'),hourRow('2025-01-20')]})
+  assert(!(await owner('/shifts')).some(s=>s.staffId===hr.id && s.date==='2025-04-11'))
+  await owner(hpath,200,{name:'근속변경',wage:14000},'PUT')
+  assert.deepEqual((await owner(reviewPath)).rows,frozen.rows)
+  const payment='/payroll/payment?month=2025-01'
+  const mark={revision,staffId:hr.id,paid:true,previousId:0}
+  await rehired(payment,403,mark)
+  await owner(payment,409,{...mark,staffId:999999})
+  await owner(payment.replace('2025-01','2025-02'),409,mark)
+  assert.deepEqual((await Promise.all([owner,alsoOwner].map(call=>call(payment,null,mark)))).sort(),[204,409])
+  const paid=(await owner(reviewPath)).payments[0]
+  assert.equal(paid.paid,true)
+  await owner(reopenPath,409,{revision,reason:'지급 기록 보호'})
+  const undo={...mark,previousId:paid.id,paid:false}
+  await owner(payment,400,undo)
+  await owner(payment,204,{...undo,reason:'기록 정정'})
+  await owner(payment,409,mark)
+  assert.equal((await owner(reviewPath)).payments[0].reason,'기록 정정')
+  await owner(reopenPath,400,{revision,reason:'  '})
+  await owner(reopenPath,204,{revision,reason:'근무시간 정정'})
+  await owner(closePath,409,payload)
+  await owner('/shifts/'+targetShift.id,200,{...hourRow('2025-01-15'),end:'12:00'},'PUT')
+  const corrected=await owner(reviewPath)
+  assert.equal(corrected.revisions[0].reopenReason,'근무시간 정정')
+  assert.equal(corrected.rows.find(r=>r.person.id===hr.id).pay,64000)
+  await owner(closePath,204,{revision,rows:corrected.rows})
+  await owner(reopenPath,409,{revision,reason:'오래된 화면'})
+  assert.equal((await owner(reviewPath)).revisions.length,2)
+  await owner(payment,409,mark)
+  assert.equal((await owner(reviewPath)).payments.length,0)
+  console.log('PASS manual payment permissions, duplicate prevention, correction, closing lock and reclose')
+  console.log('PASS closing race, immutable snapshots, protected writes, personal statements, reopen and reclose')
 } catch (error) {
   console.error(logs.split('\n').filter(line=>/ERROR|Caused by:/.test(line)).slice(-6))
   throw error

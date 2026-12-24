@@ -1,3 +1,4 @@
+import { duration } from './pages/PayStatement'
 import { useFeedback } from './Feedback'
 import { FormTimes, Reason } from './InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -8,13 +9,33 @@ type Change = {
   id: number; shiftId: number; requestedBy: string; status: keyof typeof statuses
   requestedStart: string; requestedEnd: string; reason: string; decisionNote?: string
   baseStart: string; baseEnd: string; deltaPay: number
+  original:number; proposed:number; deltaMinutes:number; wage:number; breakMinutes:number
 }
 
 function interval(start: string, end: string) {
   return start.slice(11, 16) + ' – ' + (start.slice(0,10) === end.slice(0,10) ? '' : '익일 ') + end.slice(11,16)
 }
 
-export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refresh: () => void}) {
+function Comparison({change:c}:{change:Change}) {
+  const before = Math.round(c.original*c.wage/60)
+  const sign = c.deltaMinutes>0 ? '+' : c.deltaMinutes<0 ? '−' : ''
+  return <div className="change-compare">
+    <table>
+      <thead><tr><th>구분</th><th>기존</th><th>변경 요청</th></tr></thead>
+      <tbody>
+        <tr><th>출근</th><td>{c.baseStart.slice(11,16)}</td><td>{c.requestedStart.slice(11,16)}</td></tr>
+        <tr><th>퇴근</th><td>{interval(c.baseStart,c.baseEnd).split(' – ')[1]}</td><td>{interval(c.requestedStart,c.requestedEnd).split(' – ')[1]}</td></tr>
+        <tr><th>근무시간</th><td>{duration(c.original)}</td><td>{duration(c.proposed)}</td></tr>
+        <tr><th>기본급</th><td>{money(before)}</td><td>{money(before+c.deltaPay)}</td></tr>
+      </tbody>
+    </table>
+    <small>시급 {money(c.wage)} · 휴게 {c.breakMinutes}분 제외</small>
+    <strong>{c.deltaMinutes===0 ? '근무시간과 기본급 동일' :
+      (c.deltaMinutes>0?'연장 ':'단축 ')+sign+duration(Math.abs(c.deltaMinutes))+' · 기본급 '+(c.deltaPay>0?'+':'')+money(c.deltaPay)}</strong>
+  </div>
+}
+
+export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entries?: PaidShift[]; refresh: () => void}) {
   const { ask,toast } = useFeedback()
   const employee = entries !== undefined
   const path = employee ? '/me/work-changes' : '/work-changes'
@@ -68,23 +89,26 @@ export function WorkChanges({ entries, refresh }: {entries?: PaidShift[]; refres
   }
 
   return <div className="changes">
-    <div className="line"><strong>{employee ? '근무시간 변경' : '근무 변경 승인 대기'} · {rows.length}건</strong>
+    <div className="line"><strong>{employee ? '근무시간 변경 신청' : '근무 변경 승인 대기 · '+rows.length+'건'}</strong>
       <button disabled={busy} onClick={reload}>새로고침</button></div>
-    {employee && <select aria-label="변경할 근무" value={selected?.id ?? 0} onChange={e => setId(Number(e.target.value))}>
-      <option value="0">조회 월에서 변경할 근무 선택</option>
-      {available?.map(s => <option key={s.id} value={s.id}>{s.date} {s.start} ~ {s.end}</option>)}
+    {closed && <p>정산이 확정된 달은 변경 신청이 제한됩니다.</p>}
+    {employee && !closed && <select disabled={!available?.length} aria-label="변경할 근무" value={selected?.id ?? 0} onChange={e => setId(Number(e.target.value))}>
+      <option value="0">{available?.length ? '변경할 근무를 선택하세요' : '변경 가능한 근무가 없습니다'}</option>
+      {available?.map(s => <option key={s.id} value={s.id}>{Number(s.date.slice(5,7))}월 {Number(s.date.slice(-2))}일 · {s.start} ~ {s.end<=s.start?'익일 ':''}{s.end}</option>)}
     </select>}
-    {selected && <form key={selected.id} onSubmit={submit}>
+    {!closed && selected && <form key={selected.id} onSubmit={submit}>
       <FormTimes start={selected.start} end={selected.end} actual/>
       <label><input type="checkbox" name="next" defaultChecked={overnight} /> 익일 퇴근</label>
       <Reason/>
       <button disabled={busy}>변경 신청</button>
     </form>}
     {error && <p role="alert">{error}</p>}
+    {employee && !!rows.length && <h3>전체 신청 내역 · {rows.length}건</h3>}
     {rows.map(c => <article key={c.id}>
       <div className="line"><b>{employee ? '' : c.requestedBy + ' · '}{c.requestedStart.slice(0,10)}</b>{statuses[c.status]}</div>
-      {interval(c.baseStart,c.baseEnd)} → {interval(c.requestedStart,c.requestedEnd)} ({c.deltaPay > 0 ? '+' : ''}{money(c.deltaPay)})
-      <p>{c.reason}</p>{c.decisionNote && <p>반려 사유 · {c.decisionNote}</p>}
+      {!employee && Number.isFinite(c.original) ? <Comparison change={c}/> :
+        <div>{interval(c.baseStart,c.baseEnd)} → {interval(c.requestedStart,c.requestedEnd)} ({c.deltaPay > 0 ? '+' : ''}{money(c.deltaPay)})</div>}
+      <p>신청 사유 · {c.reason}</p>{c.decisionNote && <p>반려 사유 · {c.decisionNote}</p>}
       {c.status === 'PENDING' && (employee ?
         <button disabled={busy} onClick={() => save('/'+c.id+'/cancel')}>신청 취소</button> :
         <div className="line">

@@ -62,10 +62,10 @@ function HourlySalesChart() {
 export function Sales() {
   const [params] = useSearchParams()
   if (!isDemo) return <>
-    <h2>매출 관리</h2>
+    <div className="line management-heading"><h2>매출 관리</h2></div>
     <section className="panel">
       <div className="line"><h3>매출 내역</h3><span className="sales-status sales-icon-label"><Plug size={15} />POS 미연결</span></div>
-      <p className="empty">등록된 매출 내역이 없습니다.</p>
+      <p className="empty">아직 POS가 연결되지 않아 매출을 표시할 수 없습니다. 근무와 급여 관리는 계속 사용할 수 있습니다.</p>
     </section>
   </>
   const view = views.find(({ id }) => id === params.get('view'))?.id ?? 'overview'

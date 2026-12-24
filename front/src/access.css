@@ -10,8 +10,8 @@
 .access-card [role=alert] { color:#b33325 }
 .account-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:20px; font-size:13px }
 .account-bar strong { margin-right:auto }
-.personal { width:min(100%,680px); margin:24px auto }
-.personal section { background:#145541; color:white; border-radius:18px; margin:18px 0; padding:24px }
+.personal { width:min(100%,1160px); margin:18px auto; padding:clamp(16px,3vw,32px); padding-top:18px }
+.personal section { background:#145541; color:white; border-radius:18px; margin:0; padding:24px }
 .personal section h2 { font-size:30px; color:white }
 .personal .item { border-bottom:1px solid #e2ebe4; padding:14px 0; line-height:1.7 }
 .changes { border:1px solid #dce7e0; background:white; padding:16px; border-radius:16px; margin:16px 0; overflow-wrap:anywhere }
@@ -28,3 +28,104 @@
 .password-settings p { color:#61450c; background:#fff6dc; line-height:1.6 }
 .password-settings button { padding:9px 13px; border:none; border-radius:10px; background:#eaf3ec; color:#145541; cursor:pointer; font:inherit; font-size:14px }
 .password-settings form button { width:100%; background:#145541; color:white }
+
+.personal-tools { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:6px; padding-bottom:14px; border-bottom:1px solid #e5ece7; margin-bottom:12px }
+.personal-tools .account-bar,.personal-tools .password-settings { display:contents }
+.personal-tools .account-bar strong { grid-area:1/1; display:flex; align-items:center; gap:6px; font-size:14px }
+.personal-tools .password-settings > button { grid-area:1/2 }
+.personal-tools .account-bar button { grid-area:1/3 }
+.personal-tools > div > button { color:#38594d; background:#f1f6f3; font:inherit; font-size:13px; padding:10px }
+.personal-tools .password-settings :is(form,p) { grid-column:1/-1; margin:4px 0 0 }
+.personal-tools form { width:min(100%,440px); justify-self:end }
+.personal .my-pay { display:grid; grid-area:pay; padding:20px; font-size:15px; background:linear-gradient(115deg,#103f34,#17634e) }
+.personal .my-pay h2 { margin:4px 0; font-size:28px; letter-spacing:-.6px; font-variant-numeric:tabular-nums }
+.my-pay small,.my-pay dt { color:#d2ebe1; font-size:13px }
+.my-pay dl { display:grid; grid-template-columns:2fr 3fr; margin:16px 0 0; padding-top:14px; border-top:1px solid #ffffff40 }
+.my-pay dd { margin:4px 0 0; font-size:17px; font-weight:700 }
+.my-pay dl div + div { padding-left:18px; border-left:1px solid #ffffff40 }
+.personal-grid .changes { grid-area:requests; margin:0; min-width:0 }
+.personal .changes h3 { margin:20px 0 0; font-size:14px }
+.personal .changes select { min-width:0; padding:12px 8px }
+.personal .changes select:disabled { color:#52665c; background:#f4f6f5; opacity:1 }
+.personal .changes .line { flex-wrap:wrap }
+.personal-heading,.personal-month { display:flex; align-items:center; gap:8px }
+.personal-heading { justify-content:space-between; flex-wrap:wrap; margin-bottom:20px }
+.personal-month button,.my-calendar button { font:inherit; color:inherit; border:1px solid #dfe8e1; background:white; border-radius:10px; cursor:pointer }
+.personal-month button { display:grid; place-items:center; height:40px; padding:0 10px; font-size:14px; white-space:nowrap }
+.personal-month input { width:165px; padding:6px; height:40px; margin:0 }
+.personal-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(325px,33%); grid-template-areas:"calendar pay" "calendar requests"; grid-template-rows:auto 1fr; gap:16px 22px; align-items:start }
+.personal-grid > div { min-width:0 }
+.personal-schedule { grid-area:calendar; border:1px solid #dfe8e1; border-radius:18px; padding:20px; font-size:14px }
+.personal-schedule .line h2 { margin:0 }
+.my-key,.my-key span { display:flex; align-items:center; gap:5px; color:#4b6257; font-size:12px }
+.my-key { gap:12px }
+.my-key span:before { content:''; width:11px; height:11px; background:#e0f3e9; border:1px solid #abdbc5; border-radius:4px }
+.my-key span:last-child:before { background:#145541; border-color:#145541 }
+.calendar-hint { font-size:12px; color:#586b62; margin-bottom:12px }
+.today-label { padding:3px 8px; border-radius:10px; font-size:12px; margin-left:6px; background:#e0f3e9 }
+.shift-amount { text-align:right }
+.my-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:18px 0 12px }
+.my-calendar > span { text-align:center; padding-bottom:6px; color:#53675e; font-size:13px }
+.my-calendar > span:first-child { color:#ab5144 }
+.my-calendar > span:nth-child(7) { color:#3463a3 }
+.my-calendar button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 0; min-height:72px; background:#f7f9f7; border-color:transparent; font-variant-numeric:tabular-nums }
+.my-calendar button.has-work { background:#e0f3e9; color:#125440 }
+.my-calendar button[aria-current] b { outline:1px solid currentColor; border-radius:20px; min-width:22px }
+.my-calendar button:hover,.personal-month button:hover { border-color:#509578 }
+.my-calendar button[aria-pressed=true] { background:#145541; color:white }
+.my-calendar small,.my-calendar em { font-size:11px; font-style:normal; line-height:1.35 }
+.my-calendar small span { display:block; opacity:.88 }
+.my-day { border-radius:12px; background:#f5f8f6; padding:14px }
+.my-day p { margin:6px 0 0 }
+.personal-schedule .item { flex-wrap:wrap; padding:10px 0 }
+.personal-schedule .item:last-child { border:0; padding-bottom:0 }
+.personal-schedule small { display:block }
+.item small { color:#586b62 }
+.my-list summary { cursor:pointer; display:flex; align-items:center; gap:5px; padding:16px 0 2px; font-weight:700 }
+.my-list summary::-webkit-details-marker { display:none }
+.my-list summary span { margin-left:auto; font-size:13px }
+.my-list:not([open]) .hide-list,.my-list[open] .show-list { display:none }
+.my-list[open] summary svg { transform:rotate(180deg) }
+@media(max-width:900px) {
+  .personal-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"pay" "calendar" "requests"; grid-template-rows:auto; gap:16px }
+  .personal .my-pay { grid-template-columns:1fr auto; align-items:center; padding:16px }
+  .personal .my-pay .pay-action { grid-area:1/2; margin:0; font-size:13px; padding:8px }
+  .my-pay dl { grid-column:1/-1; margin-top:12px; padding-top:10px }
+  .my-pay dd { font-size:15px }
+  .personal .my-pay h2 { font-size:23px }
+  .personal { margin:0 auto; padding:18px }
+}
+@media(max-width:600px) {
+  .personal { border:0; padding:12px; border-radius:0 }
+  .personal-tools { padding-bottom:8px; margin-bottom:4px }
+  .personal-heading { margin-bottom:12px; gap:0 }
+  .personal-heading h1 { font-size:20px; overflow-wrap:anywhere }
+  .personal .my-pay { padding:14px; font-size:14px }
+  .my-pay small { font-size:11px }
+  .personal-schedule .line h2 { font-size:17px }
+  .personal-tools > div > button { padding:10px 7px; font-size:12px }
+  .personal-month { width:100%; gap:5px }
+  .personal-month input { flex:1; width:0; font-size:14px }
+  .personal-month button { padding:0 8px }
+  .personal-schedule { padding:4px 0; border:0 }
+  .my-calendar { gap:3px }
+  .my-calendar button { min-height:52px; border-radius:7px }
+  .my-calendar small span { display:none }
+}
+@media(max-width:380px) {
+  .personal .my-pay { grid-template-columns:1fr }
+  .personal .my-pay .pay-action { grid-area:auto; margin-top:10px }
+}
+
+.my-calendar .calendar-name { font-size:12px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
+.personal-schedule .item { overflow-wrap:anywhere }
+
+.change-compare { margin:10px 0; max-width:620px }
+.change-compare table { border-collapse:collapse; width:100%; text-align:right; font-variant-numeric:tabular-nums; font-size:clamp(12px,3.5vw,14px) }
+.change-compare th,.change-compare td { padding:6px; border-bottom:1px solid #e3ede7 }
+.change-compare th:first-child { text-align:left; color:#52655c }
+.change-compare tr > :last-child { background:#eef8f2; color:#155441; font-weight:650 }
+.change-compare small { display:block; color:#576b60; margin:6px 0 }
+.change-compare strong { color:#155441; word-break:keep-all }
+.changes article > .line:last-child { justify-content:flex-end }
+.changes article > .line button:last-child { background:#145541; color:white; min-width:78px }

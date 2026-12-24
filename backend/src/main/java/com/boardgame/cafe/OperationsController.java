@@ -29,7 +29,10 @@ public class OperationsController {
     private final JdbcTemplate db;
     private final EmployeeAccess access;
 
-    public OperationsController(JdbcTemplate db, EmployeeAccess access) {
+    private final PayrollBook book;
+
+    public OperationsController(JdbcTemplate db, EmployeeAccess access, PayrollBook book) {
+        this.book = book;
         this.access = access;
         this.db = db;
     }
@@ -389,16 +392,60 @@ public class OperationsController {
             SELECT e.* FROM employee_profile e JOIN accounts a ON a.employee_id = e.id
             WHERE a.username = ? AND a.role = 'EMPLOYEE'
             """, EMPLOYEE, principal.getName()), "직원 계정을 찾을 수 없습니다.");
+        var frozen = book.snapshot(month,person.id());
+        if (frozen != null) return frozen.isEmpty() ? summarize(person,List.of()) : frozen.get(0);
         return summarize(person, settled(month, person.id()));
     }
 
     @GetMapping("/payroll")
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public List<PayrollRow> payroll(@RequestParam YearMonth month) {
+        var frozen = book.snapshot(month,null);
+        if (frozen != null) return frozen;
         var entries = settled(month, null);
         Map<Long, List<PaidShift>> byEmployee = new HashMap<>();
         entries.forEach(shift -> byEmployee.computeIfAbsent(shift.staffId(), key -> new ArrayList<>()).add(shift));
         return employees().stream().map(person -> summarize(person, byEmployee.getOrDefault(person.id(), List.of()))).toList();
+    }
+
+    @GetMapping("/me/statement")
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public PayrollBook.Personal statement(java.security.Principal principal, @RequestParam YearMonth month) {
+        var row = personalPayroll(principal,month);
+        return new PayrollBook.Personal(row, book.closedAt(month), ShiftPresetController.matching(db,row.entries()));
+    }
+
+    @GetMapping("/payroll/review")
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public PayrollBook.Review review(@RequestParam YearMonth month) {
+        return book.review(month,payroll(month));
+    }
+
+    @PostMapping("/payroll/close")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void closePayroll(java.security.Principal principal, @RequestParam YearMonth month,
+                             @Valid @RequestBody PayrollBook.Close request) {
+        book.lock();
+        book.close(month,principal.getName(),request,review(month));
+    }
+
+    @PostMapping("/payroll/payment")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void payment(java.security.Principal principal, @RequestParam YearMonth month,
+                        @Valid @RequestBody PayrollBook.PaymentRequest request) {
+        book.lock();
+        book.recordPayment(month,principal.getName(),request);
+    }
+
+    @PostMapping("/payroll/reopen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void reopenPayroll(java.security.Principal principal, @RequestParam YearMonth month,
+                              @Valid @RequestBody PayrollBook.Reopen request) {
+        book.lock();
+        book.reopen(month,principal.getName(),request);
     }
 
     private List<PaidShift> settled(YearMonth month, Long staffId) {

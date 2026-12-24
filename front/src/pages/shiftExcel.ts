@@ -1,24 +1,48 @@
 import ExcelJS from 'exceljs'
-import type { Employee } from '../operations'
+import { paidMinutes, shiftName, type Employee, type Shift, type ShiftPreset } from '../operations'
 
 const headers = ['직원명','근무일','출근','퇴근','휴게시간(분)']
-export async function template() {
+function createSheet(extra:string[] = []) {
   const book = new ExcelJS.Workbook()
   const sheet = book.addWorksheet('근무표',{views:[{state:'frozen',ySplit:1}]})
-  sheet.columns = headers.map((header,i) => ({ header,width:21,style:{numFmt:['@','yyyy-mm-dd','hh:mm','hh:mm','0'][i]} }))
+  sheet.columns = [...headers,...extra].map((header,i) => ({ header,width:i===0||i===5?24:17,style:{numFmt:['@','yyyy-mm-dd','hh:mm','hh:mm','0','@','@','[h]:mm'][i]} }))
   sheet.getRow(1).height = 26
   sheet.getRow(1).eachCell(cell => {
     cell.font = {bold:true,color:{argb:'FFFFFFFF'}}
     cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF175541'}}
     cell.alignment = {horizontal:'center',vertical:'middle'}
   })
+  return {book,sheet}
+}
+
+export async function exportSchedule(month:string, shifts:Shift[], staff:Employee[], presets:ShiftPreset[]) {
+  const {book,sheet}=createSheet(['근무 유형','퇴근일 구분','근무시간(휴게 제외)'])
+  const names=new Map(staff.map(s=>[s.id,s.name]))
+  const time=(clock:string)=>Number(clock.slice(0,2))/24+Number(clock.slice(3,5))/1440
+  for(const s of shifts){
+    const row=sheet.addRow([names.get(s.staffId)??'',new Date(s.date+'T00:00:00Z'),time(s.start),time(s.end),
+      s.breakMinutes,shiftName(s,presets),s.end<=s.start?'익일':'당일',paidMinutes(s)/1440])
+    row.height=21
+    row.alignment={vertical:'middle',horizontal:'center'}
+    if(row.number%2===0) row.eachCell(cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F8F4'}}})
+  }
+  sheet.autoFilter='A1:H1'
+  await saveBook(book,'근무표_'+month+'.xlsx')
+}
+
+export async function template() {
+  const {book}=createSheet()
   const guide = book.addWorksheet('작성 예시')
   guide.addRow(headers)
   guide.addRow(['김직원','2026-12-01','18:00','23:00',30])
   guide.addRow(['등록된 직원 이름을 사용하고, 한 행에 한 근무씩 첫 번째 시트에 작성하세요.'])
   guide.columns.forEach(col => col.width = 21)
+  await saveBook(book,'근무표_등록양식.xlsx')
+}
+
+async function saveBook(book:ExcelJS.Workbook,name:string) {
   const link = document.createElement('a')
-  link.download = '근무표_등록양식.xlsx'
+  link.download = name
   link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()]))
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href),10000)

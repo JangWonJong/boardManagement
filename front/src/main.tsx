@@ -33,7 +33,7 @@ function ManagerLayout() {
           <span className="logo" aria-hidden="true"><Dice5 size={28} /></span>
           <h1>보드게임 카페 매니저</h1>
         </div>
-        <span className="pill">프로토타입</span>
+        {isDemo && <span className="pill">체험용</span>}
       </header>
       <div className="workspace">
         <main className="workspace-content" id="main-content">{operations.connectionError && (

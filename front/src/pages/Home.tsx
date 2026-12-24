@@ -1,20 +1,21 @@
+import { duration } from './PayStatement'
 import { HomeSalesTrend } from './SalesTrend'
 import { BarChart3, CalendarDays, ChevronRight, Clock, Coins, Plug, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { useEffect, useState } from 'react'
-import { api, dateKey, hours, isDemo, money, useOperations, type PayrollRow } from '../operations'
+import { api, dateKey, shiftName, isDemo, money, useOperations, type PayrollRow } from '../operations'
 import { WorkChanges } from '../WorkChanges'
 
 const shortcuts = [
   { path: '/schedule', label: '근무표', description: '오늘과 이번 달 일정', Icon: CalendarDays },
-  { path: '/sales', label: '매출 관리', description: '시간대·테이블별 매출', Icon: BarChart3 },
-  { path: '/pay', label: '급여 관리', description: '예상 급여와 백업', Icon: Coins },
+  { path: '/sales', label: '매출 관리', description: isDemo ? '시간대·테이블별 매출' : 'POS 연결 상태', Icon: BarChart3 },
+  { path: '/pay', label: '급여 관리', description: '월별 정산과 명세서', Icon: Coins },
   { path: '/staff', label: '직원 관리', description: '직원 목록과 등록', Icon: Users },
 ]
 
 export function Home() {
-  const { staff, shifts, refresh } = useOperations()
+  const { staff, shifts, presets, refresh } = useOperations()
   const today = dateKey(new Date())
   const month = today.slice(0, 7)
   const [payroll, setPayroll] = useState<PayrollRow[]>()
@@ -28,15 +29,15 @@ export function Home() {
   const todayShifts = shifts.filter(shift => shift.date === today).sort((a, b) => a.start.localeCompare(b.start))
   const summary = [
     { label: '오늘 근무', value: new Set(todayShifts.map(shift => shift.staffId)).size + '명', Icon: CalendarDays },
-    { label: '이번 달 근무시간', value: payroll ? hours(payroll.reduce((sum, row) => sum + row.minutes, 0)) : '—', Icon: Clock },
-    { label: '예상 인건비', value: payroll ? money(payroll.reduce((sum, row) => sum + row.pay, 0)) : '—', Icon: Coins },
+    { label: '이번 달 근무시간', value: payroll ? duration(payroll.reduce((sum, row) => sum + row.minutes, 0)) : '—', Icon: Clock },
+    { label: '이번 달 기본급', value: payroll ? money(payroll.reduce((sum, row) => sum + row.pay, 0)) : '—', Icon: Coins },
     { label: '재직 직원', value: staff.filter(s=>!s.employment || s.employment==='ACTIVE').length + '명', Icon: Users },
   ]
   return (
     <>
       <header className="home-heading">
         <h2>매장 현황</h2>
-        <p className="muted">{isDemo ? '예시 근무와 급여를 확인할 수 있습니다.' : '근무·직원 기록은 서버에서 불러옵니다.'}</p>
+        <p className="muted">{isDemo ? '예시 근무와 급여를 확인할 수 있습니다.' : new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'})}</p>
       </header>
 
       <dl className="grid home-stats" aria-label="근무 요약">
@@ -62,16 +63,16 @@ export function Home() {
         </div>
       </section>
 
-      {isDemo ? <HomeSalesTrend /> : <section className="panel line"><div><h3>오늘 매출</h3><p className="muted">등록된 매출 내역이 없습니다.</p></div><Link className="secondary" to="/sales">매출 관리</Link></section>}
+      {isDemo && <HomeSalesTrend />}
 
       <div className="home-details">
         <section className="panel">
           <h3>오늘 근무 일정</h3>
-          {todayShifts.length === 0 && <p className="empty">표시할 근무 일정이 없습니다.</p>}
+          {todayShifts.length === 0 && <p className="empty">오늘 등록된 근무가 없습니다. <Link to="/schedule">근무표 보기</Link></p>}
           {todayShifts.map(shift => (
             <div key={shift.id} className="operation-row">
               <strong>{staff.find(person => person.id === shift.staffId)?.name}</strong>
-              <span>{shift.start}–{shift.end}</span>
+              <span>{shiftName(shift,presets)} {shift.start}–{shift.end<=shift.start?'익일 ':''}{shift.end}</span>
             </div>
           ))}
         </section>

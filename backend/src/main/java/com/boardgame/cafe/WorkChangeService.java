@@ -17,11 +17,11 @@ class WorkChangeService {
                   Long baseApprovalId, LocalDateTime baseStart, LocalDateTime baseEnd,
                   int breakMinutes, int wage, LocalDateTime requestedStart, LocalDateTime requestedEnd,
                   String kind, String reason, String status, String decidedBy, OffsetDateTime decidedAt,
-                  String decisionNote, int deltaMinutes, long deltaPay) {}
+                  String decisionNote, int original, int proposed, int deltaMinutes, long deltaPay) {}
 
     private static final DataClassRowMapper<Change> ROW = new DataClassRowMapper<>(Change.class);
     private static final String SELECT = """
-        SELECT c.*, proposed-original AS delta_minutes,
+        SELECT c.*, original, proposed, proposed-original AS delta_minutes,
                (proposed::bigint*wage+30)/60 - (original::bigint*wage+30)/60 AS delta_pay
         FROM work_change_requests c
         CROSS JOIN LATERAL (

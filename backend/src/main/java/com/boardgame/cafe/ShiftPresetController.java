@@ -34,6 +34,14 @@ public class ShiftPresetController {
             rs.getObject("break_minutes", Integer.class));
     };
 
+    // Only return time labels matching this employee's own shifts.
+    static List<Preset> matching(JdbcTemplate db, List<OperationsController.PaidShift> shifts) {
+        if (shifts.isEmpty()) return List.of();
+        return db.query("SELECT * FROM shift_presets WHERE day_mask IS NULL ORDER BY id", ROW)
+            .stream().filter(p -> shifts.stream().anyMatch(s -> s.start().equals(p.start())
+                && s.end().equals(p.end()) && s.breakMinutes() == p.breakMinutes())).toList();
+    }
+
     @GetMapping
     public List<Preset> list() {
         return db.query("SELECT * FROM shift_presets ORDER BY id", ROW);

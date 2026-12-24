@@ -18,6 +18,7 @@ class WorkChangeErrors {
             case "23503" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "연결된 기록이 있어 변경할 수 없습니다.");
             case "HR409" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "해당 근무일에 재직 중인 직원만 등록할 수 있습니다.");
             case "HR410" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "승인 대기 중인 근무가 있습니다. 검토를 마친 뒤 시급을 변경해 주세요.");
+            case "PY409" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "급여가 확정된 달입니다. 사장님이 급여 관리에서 확정을 해제한 뒤 수정할 수 있습니다.");
             case "WC409" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "변경 신청 상태나 근무 기준을 다시 확인해 주세요.");
             case "WC410" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "다른 근무와 시간이 겹칩니다.");
             case "23514", "WC400" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(400), "같은 근무일의 종료된 연장·단축 시간과 휴게시간을 확인해 주세요.");

@@ -43,7 +43,7 @@
 @container (max-width: 670px) {
   .roster button.day { min-height: 80px; padding: 3px 1px; gap: 3px }
   .shift-tag { border-left: 0; padding: 3px 1px; text-align: center }
-  .shift-tag span { display:none }
+  .shift-tag span { display:block; font-size:10px }
   .shift-tag b { font-size: clamp(10px, 3cqw, 12px) }
   .day-number { font-size:12px; width:21px; height:21px; align-self:center }
 }
@@ -192,4 +192,68 @@
 .grade-form label { min-width: 0 }
 @media (min-width: 900px) {
   .grade-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end }
+}
+
+.roster-guide { font-size:13px; color:#53675e; margin:12px 0; line-height:1.6; word-break:keep-all }
+.pattern-source { background:#f3f8f5; border:1px solid #d8e8dd; padding:14px; border-radius:12px; font-size:14px; color:#194836; line-height:1.6 }
+.calendar-import { display:grid; gap:8px; margin-top:8px }
+.calendar-import .line { flex-wrap:wrap; justify-content:flex-start; align-items:end }
+.calendar-import label { max-width:100% }
+.calendar-import select { width:100%; max-width:100%; text-overflow:ellipsis }
+.planner .calendar-import .secondary { font-weight:650; color:white; background:#145541; min-height:42px }
+.planner .pattern-source small { color:#4c6257; font-size:13px }
+.planner .pattern-day { align-items:center; justify-content:flex-start; gap:18px }
+.planner .pattern-day > label { min-width:90px }
+.workspace-content .panel,.workspace-content .operation-row { overflow-wrap:anywhere }
+.workspace-content .payroll-person summary { cursor:pointer; line-height:1.7 }
+.workspace-content .plan-stats strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+@media(max-width:600px) {
+  .calendar-import .line > * { width:100% }
+  .planner .pattern-day { gap:8px }
+  .roster-guide { font-size:12px }
+  .workspace-content .operation-actions { flex-wrap:wrap }
+  .workspace-content .operation-actions button,.workspace-content .secondary,.workspace-content .operation-primary { min-height:40px }
+  .workspace-content .operation-month input { min-width:0 }
+  .workspace-content .management-heading { margin-bottom:12px }
+}
+
+.schedule-details { scroll-margin-top:12px }
+.day-heading { flex-wrap:wrap; gap:4px }
+.day-heading h3 { font-size:clamp(15px,4vw,18px) }
+@media(min-width:1100px) { .day-heading .back-calendar { display:none } }
+@media(max-width:899px) {
+  .app { padding-top:12px }
+  .app .top { margin:0 0 10px }
+  .app .logo { flex-basis:36px; height:36px; border-radius:10px }
+  .app .logo svg { width:22px }
+  .app .top h1 { font-size:17px; word-break:keep-all }
+  .workspace-content .account-bar { margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #dde6df }
+  .home-shortcuts .home-shortcut { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; padding:10px; word-break:keep-all }
+  .home-shortcut .home-shortcut-arrow { display:none }
+  .home-shortcut .home-shortcut-icon { width:28px; height:28px }
+  .home-stats .stat { padding:10px }
+  .home-stats .stat dd { font-size:clamp(16px,5vw,21px) }
+  .home-stats .stat dt { font-size:12px; gap:4px }
+  .day-heading .back-calendar { font-size:12px; padding:7px 9px }
+}
+@media(max-width:365px) {
+  .home-shortcut small { display:none }
+  .app .workspace-content .panel { padding:12px }
+  .home-stats .stat dt svg { display:none }
+}
+
+.workspace-content .changes > .line { flex-wrap:wrap }
+.workspace-content .changes > .line button { flex:none; white-space:nowrap }
+@media(max-width:365px) {
+  .workspace-content .changes { padding:12px }
+  .workspace-content .changes > .line strong { font-size:14px }
+  .workspace-content .changes > .line button { padding:10px 8px; font-size:13px }
+}
+
+@media(max-width:899px) {
+  .management-actions:has(> :nth-child(6)) > :first-child { grid-column:auto; font-size:13px }
+  .management-actions:has(> :nth-child(6)) svg { display:none }
+}
+@media(min-width:900px) and (max-width:1250px) {
+  .management-actions:has(> :nth-child(6)) { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-flow:row }
 }

@@ -1,8 +1,10 @@
 import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Dice5 } from 'lucide-react'
-import { api, dateKey, hours, isDemo, money, setCsrf, shiftPay, type PayrollRow } from './operations'
+import { ChevronLeft, ChevronRight, Dice5 } from 'lucide-react'
+import { api, dateKey, isDemo, money, rosterFilterKey, setCsrf, type PayrollRow, type ShiftPreset } from './operations'
 import './access.css'
+import { PersonalSchedule } from './PersonalSchedule'
+import { duration, PayStatement } from './pages/PayStatement'
 import { WorkChanges } from './WorkChanges'
 
 type Role = 'OWNER' | 'EMPLOYEE'
@@ -25,11 +27,12 @@ export function AccountBar({ employee = false }) {
     try {
       if (isDemo) sessionStorage.removeItem(demoKey)
       else await api('/logout', 'POST')
+      sessionStorage.removeItem(rosterFilterKey)
       location.replace(base)
     } catch { toast('로그아웃에 실패했습니다. 연결을 확인해 주세요.',true) }
   }
   return <div className="account-bar">
-    <strong>{employee ? '직원' : '사장님'}{isDemo && ' · 체험용'}</strong>
+    <strong>{employee ? <><Dice5 size={19}/> 직원 메뉴</> : '사장님'}{isDemo && ' · 체험용'}</strong>
     {isDemo && <a href="/staff-demo/">직원 요청 승인함</a>}
     <button onClick={logout}>로그아웃</button>
   </div>
@@ -116,7 +119,7 @@ function PasswordSettings({ initial }: { initial: boolean }) {
   }
   return <div className="password-settings">
     {notice && <p>초기 비밀번호를 사용 중입니다. 내 급여를 보호하려면 비밀번호를 변경해 주세요.</p>}
-    <button type="button" disabled={busy} onClick={() => { setOpen(!open); setMessage('') }}>{open ? '취소' : '비밀번호 변경'}</button>
+    <button type="button" aria-expanded={open} disabled={busy} onClick={() => { setOpen(!open); setMessage('') }}>{open ? '취소' : '비밀번호 변경'}</button>
     {open && <form onSubmit={change}>
       <label>현재 비밀번호<input name="currentPassword" autoComplete="current-password" type="password" required /></label>
       <label>새 비밀번호 (8자 이상)<input name="newPassword" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
@@ -130,32 +133,55 @@ function PasswordSettings({ initial }: { initial: boolean }) {
 function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
   const [revision, setRevision] = useState(0)
   const [month, setMonth] = useState(dateKey(new Date()).slice(0, 7))
-  const [row, setRow] = useState<PayrollRow>()
+  const [statement,setStatement] = useState<{row:PayrollRow;presets?:ShiftPreset[];closedAt:string|null;month:string}>()
+  const row=statement?.month===month ? statement.row : undefined
+  const closedAt=row && statement?.closedAt
   const [error, setError] = useState(false)
   useEffect(() => {
     let active = true
-    setRow(undefined)
+    setStatement(undefined)
     setError(false)
-    api<PayrollRow>('/me/payroll?month=' + month)
-      .then(data => { if (active) setRow(data) })
+    api<{row:PayrollRow;presets?:ShiftPreset[];closedAt:string|null}>('/me/statement?month=' + month)
+      .then(data => { if (active) setStatement({...data,month}) })
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [month, revision])
+  function moveMonth(delta: number) {
+    const [year, n] = month.split('-').map(Number)
+    setMonth(dateKey(new Date(year, n - 1 + delta, 1)).slice(0,7))
+  }
+
   return <main className="personal">
-    <AccountBar employee />
-    <PasswordSettings initial={initialPassword} />
-    <WorkChanges entries={row?.entries ?? []} refresh={() => setRevision(v => v + 1)} />
-    <label>조회 월 <input type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value) }} /></label>
-    {error && <p role="alert">근무 내역을 불러올 수 없습니다.</p>}
-    {row && <>
-      <h1>{row.person.name}님, 안녕하세요!</h1>
-      <section><span>예상 기본급 · 수당 및 공제 전</span><h2>{money(row.pay)}</h2>
-        {hours(row.minutes)} · 현재 시급 {money(row.person.wage)}</section>
-      <h2>내 근무표</h2>
-      {!row.entries.length && <p>이번 달에 등록된 근무가 없습니다.</p>}
-      {row.entries.map(s => <div className="line item" key={s.id}>
-        <span>{s.date}<br />{s.start} ~ {s.end} · 휴게 {s.breakMinutes}분</span><b>{money(shiftPay(s))}</b>
-      </div>)}
-    </>}
+    <div className="personal-tools">
+      <PasswordSettings initial={initialPassword} />
+      <AccountBar employee />
+    </div>
+    <div className="personal-heading">
+      <h1>{row ? row.person.name+'님의 근무와 급여' : '내 근무와 급여'}</h1>
+      <div className="personal-month">
+        <button aria-label="이전 달" onClick={() => moveMonth(-1)}><ChevronLeft size={18}/></button>
+        <input aria-label="조회 월" type="month" required value={month} onChange={e => { if (e.target.value) setMonth(e.target.value) }} />
+        <button aria-label="다음 달" onClick={() => moveMonth(1)}><ChevronRight size={18}/></button>
+        <button onClick={() => setMonth(dateKey(new Date()).slice(0,7))}>이번 달</button>
+      </div>
+    </div>
+    {error && <p role="alert">근무 내역을 불러올 수 없습니다. <button onClick={() => setRevision(v => v+1)}>다시 시도</button></p>}
+    {!error && !row && <p role="status">근무 내역을 불러오는 중…</p>}
+    {row && <div className="personal-grid">
+      <section className="my-pay">
+        <div>
+          <span>{Number(month.slice(5))}월 {closedAt?'확정':'예상'} 기본급</span>
+          <h2>{money(row.pay)}</h2>
+          <small>수당·공제 제외{!closedAt && ' · 현재 시급 '+money(row.person.wage)}</small>
+        </div>
+        <dl>
+          <div><dt>근무일 수</dt><dd>{new Set(row.entries.map(s => s.date)).size}일</dd></div>
+          <div><dt>총 근무시간</dt><dd>{duration(row.minutes)}</dd></div>
+        </dl>
+        {!!row.entries.length && <PayStatement row={row} month={month} closedAt={closedAt}/>}
+      </section>
+      <PersonalSchedule key={month} month={month} presets={statement?.presets} entries={row.entries}/>
+      <WorkChanges key={month} closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />
+    </div>}
   </main>
 }

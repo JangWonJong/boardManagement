@@ -45,27 +45,72 @@ export function generate(month:string, source:Weekly[] | Shift[], saved:Shift[],
   return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)),note}
 }
 
-export function PatternEditor({person,close}:{person:number;close:(text?:string)=>void}){
+function CalendarImport({id,month,apply}:{id:number;month:string;apply:(rows:Weekly[])=>void}) {
+  const {shifts}=useOperations()
+  const source=shifts.filter(s=>s.staffId===id)
+  const months=[...new Set(source.map(s=>s.date.slice(0,7)))].sort().reverse()
+  const [from,setFrom]=useState(months.includes(month) ? month : months[0])
+  const [choices,setChoices]=useState<Record<number,string>>({})
+  if (!months.length) return <small>가져올 일정이 없습니다. 아래에서 요일과 시간을 선택하세요.</small>
+  const rows=source.filter(s=>s.date.startsWith(from))
+  const groups=weekdays.map((_,i)=>{
+    const times=new Map<string,{row:Weekly;count:number}>()
+    for(const s of rows){
+      if(new Date(s.date+'T12:00:00').getDay()!==i) continue
+      const {start,end,breakMinutes}=s
+      const key=start+'–'+(end<=start?'익일 ':'')+end+' · 휴게 '+breakMinutes+'분'
+      times.set(key,{row:{staffId:id,weekday:i,start,end,breakMinutes},count:(times.get(key)?.count??0)+1})
+    }
+    return [...times]
+  })
+  const missing=groups.some((group,i)=>group.length>1 && !choices[i])
+  const proposed=groups.flatMap((group,i)=>{
+    const match=group.length===1 ? group[0] : group.find(([name])=>name===choices[i])
+    return match ? [match[1].row] : []
+  })
+  return <div className="calendar-import">
+    <div className="line">
+      <label>기존 근무표
+        <select value={from} onChange={e=>{setFrom(e.target.value);setChoices({})}}>
+          {months.map(m=><option key={m} value={m}>{m.slice(0,4)}년 {Number(m.slice(5))}월</option>)}
+        </select>
+      </label>
+      <button type="button" className="secondary" disabled={missing || !proposed.length} onClick={()=>apply(proposed)}>요일·시간 불러오기</button>
+    </div>
+    <small>총 {rows.length}건 · {groups.flatMap((g,i)=>g.length?[weekdays[i]]:[]).join('·')}요일 · 한 번만 근무한 요일도 포함됩니다.</small>
+    {groups.map((group,i)=>group.length>1 && <label key={i}>{weekdays[i]}요일 근무가 여러 종류입니다. 반복할 시간을 선택하세요.
+      <select value={choices[i]??''} onChange={e=>setChoices({...choices,[i]:e.target.value})}>
+        <option value="">시간 선택</option>
+        {group.map(([key,v])=><option key={key} value={key}>{key} ({v.count}건)</option>)}
+        <option value="skip">이 요일 제외</option>
+      </select>
+    </label>)}
+  </div>
+}
+
+export function PatternEditor({month,person,close}:{month:string;person:number;close:(text?:string)=>void}){
   const { ask } = useFeedback()
   const modeTime=useDirect('time')
   const {staff}=useOperations()
   const [id,setId]=useState(person||staff[0].id)
   const [days,setDays]=useState<Weekly[]>([])
+  const [savedCount,setSavedCount]=useState(0)
+  const [imported,setImported]=useState(false)
   const [pending,setPending]=useState(true)
   const [error,setError]=useState('')
   const [dirty,setDirty]=useState(false)
   useEffect(()=>{
     let active=true
     api<Weekly[]>('/patterns').then(all=>{
-      if(active) {setDays(all.filter(d=>d.staffId===id));setPending(false)}
+      if(active) {const rows=all.filter(d=>d.staffId===id);setDays(rows);setSavedCount(rows.length);setPending(false)}
     }).catch(()=>{if(active)setError('정기 근무를 불러오지 못했습니다. 다시 열어 주세요.')})
     return ()=>{active=false}
   },[id])
-  const change=(next:Weekly[])=>{setDays(next);setDirty(true);setError('')}
+  const change=(next:Weekly[])=>{setImported(false);setDays(next);setDirty(true);setError('')}
   const discard=()=>!dirty || ask({title:'수정을 그만둘까요?',detail:'변경한 요일과 시간이 저장되지 않습니다.',action:'저장 없이 이동',danger:true})
   async function save(e:FormEvent){
     e.preventDefault()
-    if(pending || !dirty) return
+    if(pending || !dirty || (!days.length && !savedCount)) return
     if(days.some(d=>shiftLength(d.start,d.end)<=d.breakMinutes)) return setError('휴게시간은 근무시간보다 짧아야 합니다.')
     if(!days.length && !await ask({title:'정기 근무를 지울까요?',detail:'기존 일정은 유지됩니다.',action:'설정 삭제',danger:true})) return
     setPending(true)
@@ -76,19 +121,30 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
   }
   return <section className="panel planner">
     <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty} onClick={async ()=>{if(await discard())close()}}>닫기</button></div>
-    <p className="muted">직원별로 매주 일할 요일과 시간을 정해 두세요. 저장 후 ‘근무표 만들기’에서 달력에 추가할 수 있습니다.</p>
+    <p className="muted">매주 반복할 요일과 시간을 저장합니다. 기존 달력은 바뀌지 않으며, 저장 후 ‘근무표 만들기’에서 일정을 추가할 수 있어요.</p>
     <form className="operation-form" onSubmit={save}>
       <label>직원<select value={id} disabled={pending} onChange={async e=>{
         const nextId=Number(e.target.value)
         if(!await discard()) return
-        setDirty(false);setPending(true);setDays([]);setError('');setId(nextId)
+        setDirty(false);setImported(false);setPending(true);setDays([]);setError('');setId(nextId)
       }}>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      {pending && !dirty && <p role="status">{error || '정기 근무를 불러오는 중…'}</p>}
+      {!pending && <div className="pattern-source">
+        <strong role="status">{imported ? '근무표에서 불러왔어요. 요일과 시간을 확인한 뒤 저장하세요.' :
+          dirty ? '아직 저장하지 않은 변경 사항이 있어요.' :
+          savedCount ? '저장된 정기 근무 · 주 '+savedCount+'일' : '저장된 정기 근무가 없습니다.'}</strong>
+        <CalendarImport key={id} id={id} month={month} apply={async next=>{
+          if ((dirty || savedCount) && !await ask({title:'기존 근무표에서 불러올까요?',detail:'화면의 요일과 시간을 교체합니다. 저장하기 전까지 정기 설정과 달력은 변경되지 않습니다.',action:'불러오기'})) return
+          change(next);setImported(true)
+        }}/>
+      </div>}
       <ShiftPresets kind="days" disabled={pending} mask={days.reduce((mask,d) => mask | (1 << d.weekday),0)}
         hint="같은 요일의 시간은 유지됩니다. 새 요일은 마지막으로 선택한 시간을 사용합니다."
         apply={mask => change(weekdays.flatMap((_,weekday) => mask & (1 << weekday)
           ? [days.find(d=>d.weekday===weekday) ?? { ...(days.at(-1) ?? {start:'18:00',end:'23:00',breakMinutes:0}), staffId:id, weekday }]
           : []))}/>
-      <ShiftPresets kind="time" disabled={pending || !days.length} hint="선택한 모든 요일에 적용한 후 각 요일을 따로 수정할 수 있어요."
+      <ShiftPresets kind="time" value={days.length && days.every(d=>d.start===days[0].start && d.end===days[0].end && d.breakMinutes===days[0].breakMinutes)
+        ? {...days[0],breakMinutes:String(days[0].breakMinutes)} : undefined} disabled={pending || !days.length} hint="선택한 모든 요일에 적용한 후 각 요일을 따로 수정할 수 있어요."
         apply={hours => change(days.map(d => ({...d,...hours,breakMinutes:Number(hours.breakMinutes)})))}/>
       <TimeSwitch {...modeTime}/>
       {weekdays.map((w,i)=>{
@@ -105,8 +161,8 @@ export function PatternEditor({person,close}:{person:number;close:(text?:string)
         </div>
       })}
       <small>새로 선택한 요일은 직전에 선택한 요일의 시간을 가져옵니다. 퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
-      {error && <p role="alert">{error}</p>}
-      <button disabled={pending||!dirty} className="operation-primary">{days.length ? '주 '+days.length+'일 정기 근무 저장' : '정기 근무 설정 삭제'}</button>
+      {!pending && error && <p role="alert">{error}</p>}
+      <button disabled={pending||!dirty||(!days.length&&!savedCount)} className="operation-primary">{days.length ? '주 '+days.length+'일 정기 근무 저장' : savedCount ? '정기 근무 설정 삭제' : '근무 요일을 선택하세요'}</button>
     </form>
   </section>
 }

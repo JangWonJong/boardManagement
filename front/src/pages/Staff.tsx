@@ -93,7 +93,7 @@ export function Staff() {
             focusForm()
           } },
         { title: '근무표 보기', hint: '직원별 일정 확인', icon: CalendarDays, tone: 'sky', to: '/schedule' },
-        { title: '급여 확인', hint: '월별 예상 급여 보기', icon: Coins, tone: 'lavender', to: '/pay' },
+        { title: '급여 확인', hint: '월별 정산과 명세서', icon: Coins, tone: 'lavender', to: '/pay' },
       ]}/>
       <section className="panel staff-list">
         <h3>직원 목록 · {staff.length}명</h3>
@@ -104,7 +104,7 @@ export function Staff() {
             <div><strong>{person.name}</strong>
               <span className="staff-badge" data-status={person.employment}>{statusLabel[person.employment ?? 'ACTIVE']}</span>
               {person.gradeId && <span className="grade-name">{grades.find(g => g.id === person.gradeId)?.name}</span>}
-              <small>시급 {money(person.wage)} · 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
+              <small>시급 {money(person.wage)} · 전체 기간 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small></div>
             <div className="operation-actions">
               <button type="button" className="secondary" onClick={() => edit(person)}>수정</button>
               {!shifts.some(s=>s.staffId===person.id) && !history.some(h=>h.staffId===person.id) &&
@@ -157,6 +157,7 @@ export function Staff() {
           {!draft.id && !isDemo && <div className="initial-shift">
             <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => setSchedule(e.target.checked ? firstShift() : undefined)} />근무 일정도 함께 등록</label>
             {schedule && <>
+              <small className="muted">선택한 날짜에만 등록됩니다. 매주 반복하려면 근무표 → 정기 근무 설정에서 기존 일정을 불러오세요.</small>
               <MonthDays initial={dateKey(new Date())} dates={schedule.dates} onChange={dates=>setSchedule({...schedule,dates})}/>
               <ShiftPresets kind="time" value={schedule} apply={hours => setSchedule({...schedule, ...hours})}/>
               <TimeSwitch {...modeTime}/>

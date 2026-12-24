@@ -31,9 +31,9 @@ export function ShiftPresets(props: Props) {
   const title = days ? '근무 요일' : '근무시간'
   return <div className="shift-presets">
     <div className="preset-head">
-      <strong>{days ? '요일 빠른 선택' : '시간 빠른 선택'}</strong>
+      <strong>{days ? '요일 빠른 선택' : '근무 유형 선택'}</strong>
       <button type="button" aria-label={title+' 설정 관리'} onClick={() => setOpen(true)} disabled={presetError}>
-        <Settings2 size={15}/> 설정 관리
+        <Settings2 size={15}/> {days ? '요일 설정' : '유형 추가·수정'}
       </button>
     </div>
     {presetError ? <button type="button" onClick={refreshPresets}>설정 다시 불러오기</button> :
@@ -89,6 +89,8 @@ function PresetEditor({title, days, items, close}: {
     } else {
       if (!name) return setStatus('이름을 입력해 주세요.')
       if (days && !draft.dayMask) return setStatus('요일을 하나 이상 선택해 주세요.')
+      if (!days && items.some(p => p.dayMask === null && p.id !== draft.id && p.start === draft.start && p.end === draft.end && p.breakMinutes === Number(draft.breakMinutes)))
+        return setStatus('출퇴근 시간과 휴게시간이 같은 유형이 있습니다. 기존 유형의 이름을 수정해 주세요.')
       if (!days && Number(draft.breakMinutes) >= shiftLength(draft.start,draft.end))
         return setStatus('휴게시간은 근무시간보다 짧아야 합니다.')
     }
@@ -127,7 +129,7 @@ function PresetEditor({title, days, items, close}: {
         <Quantity value={draft.breakMinutes} change={breakMinutes => setDraft({...draft,breakMinutes})}/>
         {draft.start && draft.end && draft.end <= draft.start && <small>다음 날 퇴근으로 계산합니다.</small>}
       </>}
-      <small>등록된 근무와 작성 중인 일정은 자동으로 변경되지 않습니다.</small>
+      <small>{days ? '등록된 일정은 그대로 유지됩니다.' : '출퇴근 시각과 휴게시간이 일치하면 기존 달력에도 이 이름이 표시됩니다. 실제 근무시간은 바뀌지 않습니다.'}</small>
       {status && <div role="status">{status}</div>}
       <div className="operation-actions">
         <button className="operation-primary" disabled={busy}>{draft.id ? '변경 저장' : '설정 추가'}</button>
