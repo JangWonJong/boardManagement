@@ -253,3 +253,14 @@ body {background:var(--paper) var(--grain)}
  }
  .roster .shift-tag,.roster .weekly .track button.band,.personal .my-calendar button.has-work:not([aria-pressed=true]) {background:var(--tint,#d8ecdd)}
 }
+
+@media (max-width:899px) {
+  /* The hosted badge occupies the bottom 64px, including the home indicator area. */
+  body:has(iframe#nl-badge-frame) {
+    --bottom-clearance:max(68px,env(safe-area-inset-bottom,0px))
+  }
+  .app .tabs {padding-bottom:calc(8px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)))}
+  .app {padding-bottom:calc(104px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)))}
+  .app-toast {bottom:calc(84px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)))}
+  body:has(iframe#nl-badge-frame) :is(.personal,.access-page) {padding-bottom:calc(24px + var(--bottom-clearance))}
+}
