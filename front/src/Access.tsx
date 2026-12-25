@@ -1,6 +1,8 @@
+import { Link, useLocation } from 'react-router-dom'
+import { Suggestions } from './pages/Suggestions'
 import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Dice5 } from 'lucide-react'
+import { MessageSquarePlus, ChevronLeft, ChevronRight, Dice5 } from 'lucide-react'
 import { api, dateKey, storeToday, holidayPay, needsReview, isDemo, money, rosterFilterKey, setCsrf, type PayrollRow, type ShiftPreset } from './operations'
 import './access.css'
 import {MonthPicker} from './MonthPicker'
@@ -42,6 +44,7 @@ export function AccountBar({ employee = false }) {
 }
 
 export function Access({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
   const [current, setCurrent] = useState<Session>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -77,7 +80,7 @@ export function Access({ children }: { children: ReactNode }) {
         })
         if (res.status === 401) return setError(invalid)
         if (!res.ok) throw new Error()
-        location.replace(base)
+        location.replace(pathname === '/suggestions' ? base + 'suggestions' : base)
       }
     } catch { setError('연결을 확인하고 새로고침해 주세요.') }
     finally { setBusy(false) }
@@ -85,6 +88,7 @@ export function Access({ children }: { children: ReactNode }) {
 
   if (!current && !error) return <main className="access-page"><Loading label="로그인 상태 확인 중" compact/></main>
   if (current?.role === 'OWNER') return <>{children}</>
+  if (current?.role === 'EMPLOYEE' && pathname === '/suggestions') return <main className="personal"><Suggestions employee /></main>
   if (current?.role === 'EMPLOYEE') return <EmployeeHome initialPassword={!!current.initialPassword} />
   return <main className="access-page"><form className="access-card" onSubmit={login}>
     <Dice5 size={38} color="#18634e" />
@@ -161,6 +165,7 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
       <PasswordSettings initial={initialPassword} />
       <AccountBar employee />
     </div>
+    <Link className="suggest-link" to="/suggestions"><MessageSquarePlus size={17}/>건의 게시판</Link>
     <div className="personal-heading">
       <h1>{row ? row.person.name+'님의 근무와 급여' : '내 근무와 급여'}</h1>
       <div className="personal-month">

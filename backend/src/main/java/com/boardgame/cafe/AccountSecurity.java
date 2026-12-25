@@ -64,6 +64,8 @@ class AccountSecurity {
         }, AuthorizationFilter.class);
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/v1/session").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE")
+                .requestMatchers(HttpMethod.POST, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE")
                 .requestMatchers("/api/v1/me/**").hasRole("EMPLOYEE")
                 .anyRequest().hasRole("OWNER"))
             .requestCache(cache -> cache.disable())

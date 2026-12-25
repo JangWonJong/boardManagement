@@ -1,4 +1,4 @@
-import { Settings, CircleUserRound, BarChart3, CalendarDays, Coins, House, Users } from 'lucide-react'
+import { MessageSquarePlus, Settings, CircleUserRound, BarChart3, CalendarDays, Coins, House, Users } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
 import { useLocation, BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { CafeDie } from './CafeDie'
@@ -17,6 +17,7 @@ import {Loading} from './Loading'
 import {Preferences} from './pages/Preferences'
 import { Access } from './Access'
 import './finish.css'
+import { Suggestions } from './pages/Suggestions'
 
 const primaryTabs = [
   { path: '/', label: '홈', title: '홈', Icon: House, Page: Home },
@@ -27,6 +28,7 @@ const primaryTabs = [
 
 const tabs = [
   ...primaryTabs,
+  ...(!isDemo ? [{ path: '/suggestions', label: '건의', title: '건의 게시판', Icon: MessageSquarePlus, Page: Suggestions }] : []),
   { path:'/settings',label:'설정',title:'설정',Icon:Settings,Page:Preferences },
   ...isDemo?[{ path: '/sales', label: '매출', title: '매출 관리', Icon: BarChart3, Page: Sales }]:[],
 ]

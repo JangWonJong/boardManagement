@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Coins, Users, Clock3 } from 'lucide-react'
+import { MessageSquarePlus, CalendarDays, ChevronRight, Coins, Users, Clock3 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { api, storeToday, holidayPay, needsReview, isDemo, money, useOperations, type PayrollRow } from '../operations'
@@ -70,7 +70,7 @@ export function Home(){
       </section>
     </div>
     </div>
-    <div className="paper-tools"><Link to="/schedule?add=1"><CalendarDays/>근무 추가</Link><Link to="/staff"><Users/>직원 관리</Link></div>
+    <div className="paper-tools"><Link to="/schedule?add=1"><CalendarDays/>근무 추가</Link><Link to="/staff"><Users/>직원 관리</Link>{!isDemo && <Link to="/suggestions"><MessageSquarePlus/>건의 게시판</Link>}</div>
     {isDemo && <HomeSalesTrend/>}
   </div>
 }

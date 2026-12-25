@@ -1,0 +1,54 @@
+.suggest-board {color:var(--ink);padding-bottom:90px}
+.suggest-board .personal-heading h2 {font-size:clamp(24px,4vw,36px);margin:0}
+.suggest-link {display:inline-flex;gap:6px;align-items:center;color:var(--pine);font-size:14px;font-weight:650;text-decoration:none;padding:12px 0}
+.suggest-link:hover {text-decoration:underline}
+.suggest-intro,.suggest-form>div,.suggest-filters,.suggest-detail label {
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+.suggest-intro {margin:0 0 20px}
+.suggest-board p {margin:0;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.suggest-intro p,.suggest-board small,.suggest-empty span {color:#50675e}
+.suggest-board button {cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.suggest-board button:disabled {opacity:.55;cursor:default}
+.suggest-board button.suggest-primary {background:linear-gradient(#32674e,#103e33);color:white;min-height:42px;white-space:nowrap;padding:10px 16px;border:0;border-radius:22px}
+.suggest-board .suggest-form {display:grid;grid-template-columns:minmax(140px,1fr) 4fr;gap:16px;padding:20px;margin-bottom:20px}
+.suggest-board .suggest-form label {display:grid;min-width:0;gap:7px;margin:0}
+.suggest-board .suggest-form input {margin:0;font-weight:400}
+.suggest-form label,.suggest-detail label {font-weight:650;font-size:14px}
+.suggest-form label:nth-child(3),.suggest-form>div {grid-column:1/-1}
+.suggest-board :is(input,textarea,select) {color:inherit;background:#ffffffe3;border:1px solid #bfccbf;border-radius:12px;min-width:0;width:100%;font:inherit;font-size:16px;font-weight:400;padding:11px}
+.suggest-board textarea {resize:vertical;line-height:1.5}
+.suggest-filters {gap:6px;justify-content:flex-start;margin-bottom:12px;flex-wrap:wrap}
+.suggest-filters button {min-height:40px;padding:9px 14px;font-size:14px;background:#ffffff80;color:#365348;border:1px solid #244a3424;border-radius:21px}
+.suggest-filters button[aria-pressed=true] {background:#d8e7d6;color:#103e33;font-weight:700;border-color:#a5c4ae}
+.suggest-filters button:last-child {margin-left:auto;width:40px;padding:0}
+.suggest-filters span {font-variant-numeric:tabular-nums}
+.suggest-board .suggest-list {padding:0 20px;margin:0}
+.personal .suggest-board .panel {background:#fffef9aa;border:1px solid #ffffffdc;border-radius:18px;box-shadow:0 5px 18px #4c3f2010}
+.suggest-empty,.suggest-list>p {display:grid;justify-items:center;gap:10px;text-align:center;padding:54px 0}
+.suggest-empty span {font-size:14px}
+.suggest-row+.suggest-row {border-top:1px solid #28482e24}
+.suggest-board button.suggest-summary {display:grid;grid-template-columns:66px 1fr auto;text-align:left;width:100%;padding:18px 0;gap:16px;border:0;background:transparent;box-shadow:none;color:inherit;border-radius:0;white-space:normal}
+.suggest-summary[aria-expanded=true] svg {transform:rotate(180deg)}
+.suggest-summary :is(strong,small) {display:block;overflow-wrap:anywhere;font-weight:400;font-size:13px}
+.suggest-summary strong {font-weight:700;font-size:16px;margin-bottom:5px}
+.suggest-status {border-radius:10px;text-align:center;color:#96401a;background:#f9e6d6;padding:7px 2px;font-size:13px;font-weight:700}
+.suggest-status.REVIEWING {background:#e1eaf2;color:#254f74}
+.suggest-status.DONE {background:#deecdf;color:#175543}
+.suggest-detail {margin:0 0 18px 82px}
+.suggest-detail p {white-space:pre-wrap}
+.suggest-detail label {margin-top:14px;justify-content:flex-start}
+.suggest-detail select {width:auto}
+@media(max-width:640px) {
+  .suggest-board .suggest-form {grid-template-columns:1fr;padding:14px}
+  .suggest-intro {flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  .suggest-intro p {font-size:14px}
+  .suggest-filters {gap:4px}
+  .suggest-filters button {padding:8px;font-size:13px;gap:3px}
+  .suggest-filters button:last-child {width:36px}
+  .suggest-board button.suggest-summary {grid-template-columns:52px 1fr auto;gap:10px}
+  .suggest-summary strong {font-size:15px}
+  .suggest-summary small,.suggest-status {font-size:12px}
+  .suggest-board .suggest-list {padding:0 13px}
+  .suggest-detail {margin-left:0}
+}

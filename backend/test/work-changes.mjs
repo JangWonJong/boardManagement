@@ -96,6 +96,39 @@ try {
     ['$2a$12$0rrLHHO.CWFOKDG0bq6mCuKcV5ZvcuF4pBAF9ODybtX6fdm5X2kWO'])
   let owner = await login('boss'), emp = await login('a')
   const other = await login('b'), secondOwner = await login('boss')
+  {
+    const board = '/suggestions'
+    const post = {category:'IDEA',title:'  달력  ',body:'주말 강조'}
+    assert.equal((await send(url+board)).status,401)
+    await emp(board,400,{...post,title:'  '})
+    await emp(board,400,{...post,body:'x'.repeat(1501)})
+    await emp(board,400,{...post,category:'OTHER'})
+    const suggestion = await emp(board,201,post)
+    await owner(board,201,{...post,category:'BUG'})
+    assert.equal((await owner(board)).length,2)
+    assert.equal((await owner(board))[0].author,'사장님')
+    assert.deepEqual(await other(board),[])
+    assert.deepEqual((await emp(board)).map(p=>p.title),['달력'])
+    const statusPath = board+'/'+suggestion+'/status'
+    const change = {previous:'OPEN',status:'REVIEWING'}
+    await emp(statusPath,403,change)
+    await owner(statusPath,204,change)
+    await secondOwner(statusPath,409,change)
+    assert.equal((await emp(board))[0].status,'REVIEWING')
+    await owner(statusPath,204,{previous:'REVIEWING',status:'DONE'})
+    await db.query("UPDATE suggestions SET created_at=CASE WHEN id=$1 THEN timestamptz '2026-12-25 08:59:59+09' ELSE timestamptz '2026-12-25 09:00:00+09' END",[suggestion])
+    assert.deepEqual((await db.query('SELECT report_day::text,post_count::int FROM suggestion_daily_counts ORDER BY 1')).rows,
+      [{report_day:'2026-12-25',post_count:1},{report_day:'2026-12-26',post_count:1}])
+    await db.query("UPDATE suggestions SET created_at=CASE WHEN id=$1 THEN timestamptz '2026-12-21 09:00:00+09' ELSE timestamptz '2026-12-28 08:59:59+09' END",[suggestion])
+    const weekly = async monday => (await db.query(`
+      SELECT COALESCE(sum(post_count),0)::int AS total FROM suggestion_daily_counts
+      WHERE report_day > $1::date - 7 AND report_day <= $1::date
+    `,[monday])).rows[0].total
+    assert.equal(await weekly('2026-12-21'),0)
+    assert.equal(await weekly('2026-12-28'),2)
+    assert.equal(await weekly('2027-01-04'),0)
+    console.log('Suggestions: access, validation, status and weekly KST digest passed')
+  }
   const plan = {staffId:1,date:'2025-01-31',start:'17:00',end:'23:00',breakMinutes:30}
   const [shift] = await owner('/shifts',201,plan)
   const mine = '/me/work-changes', inbox = '/work-changes'
