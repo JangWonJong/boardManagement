@@ -52,3 +52,22 @@
   .suggest-board .suggest-list {padding:0 13px}
   .suggest-detail {margin-left:0}
 }
+
+.developer-page.personal {max-width:980px}
+.developer-page .dev-delivery,.developer-page .dev-search {display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.dev-delivery {border:1px solid #b9cfbc;border-radius:16px;background:#e9f1e6b8;padding:14px 16px;color:#254b38;font-size:14px;flex-wrap:wrap}
+.dev-delivery span {margin-left:auto;font-size:13px}
+.developer-page .dev-search label {position:relative;display:flex;align-items:center;flex:1;min-width:0;margin:0}
+.dev-search svg {position:absolute;left:12px;color:#647c70}
+.developer-page .dev-search input {padding-left:38px;margin:0;font-size:16px}
+.developer-page .dev-search select {width:auto}
+.developer-page .suggest-row {scroll-margin-block:65px}
+.developer-page .suggest-filters button[aria-pressed=true] {color:#fff;background:#1c523e}
+.developer-page .suggest-detail label {display:flex;align-items:center;gap:12px}
+@media(max-width:540px) {
+  .dev-delivery span {width:100%;padding-left:29px}
+  .developer-page .dev-search select {max-width:108px}
+  .developer-page .dev-search {gap:6px}
+  .developer-page .dev-search input {padding-right:5px}
+  .developer-page .personal-tools .account-bar strong {gap:3px;font-size:13px}
+}

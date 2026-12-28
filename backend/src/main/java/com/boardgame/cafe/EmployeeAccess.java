@@ -46,7 +46,7 @@ class EmployeeAccess {
     record PasswordChange(@NotBlank @Size(max=72) String currentPassword,
                           @NotBlank @Size(min=8,max=72) String newPassword) {}
 
-    @PostMapping({"/me/password", "/owner/password"})
+    @PostMapping({"/me/password", "/owner/password", "/developer/password"})
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void change(@RequestBody @Valid PasswordChange input, Principal principal, HttpSession session) {
         String name = principal.getName();

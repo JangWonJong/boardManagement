@@ -41,7 +41,7 @@ class AccountSecurity {
             url.equals("jdbc:postgresql://127.0.0.1:54329/boardgame");
         return name -> db.query("""
             SELECT username, password_hash, role, password_version FROM accounts
-            WHERE COALESCE(login_name, username) = ? AND (NOT local_only OR ?) AND (role='OWNER' OR staff_status(employee_id,store_today())='ACTIVE')
+            WHERE COALESCE(login_name, username) = ? AND (NOT local_only OR ?) AND (role IN ('OWNER','DEVELOPER') OR staff_status(employee_id,store_today())='ACTIVE')
             """, (rs, i) -> new VersionedUser(rs.getString("username"),rs.getString("password_hash"),
                 rs.getString("role"),rs.getInt("password_version")),
                 name, local).stream().findFirst().orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
@@ -55,7 +55,7 @@ class AccountSecurity {
             if (session != null && auth != null && auth.getPrincipal() instanceof UserDetails &&
                 (!(session.getAttribute("passwordVersion") instanceof Integer version) ||
                 !Boolean.TRUE.equals(db.queryForObject(
-                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=? AND (role='OWNER' OR staff_status(employee_id,store_today())='ACTIVE'))",
+                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username=? AND password_version=? AND (role IN ('OWNER','DEVELOPER') OR staff_status(employee_id,store_today())='ACTIVE'))",
                     Boolean.class,auth.getName(),version)))) {
                 session.invalidate();
                 SecurityContextHolder.clearContext();
@@ -64,7 +64,10 @@ class AccountSecurity {
         }, AuthorizationFilter.class);
         return http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/v1/session").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE")
+                .requestMatchers(HttpMethod.GET, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE", "DEVELOPER")
+                .requestMatchers(HttpMethod.POST, "/api/v1/suggestions/*/status").hasAnyRole("OWNER", "DEVELOPER")
+                .requestMatchers(HttpMethod.POST, "/api/v1/developer/password").hasRole("DEVELOPER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/developer/mail").hasRole("DEVELOPER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE")
                 .requestMatchers("/api/v1/me/**").hasRole("EMPLOYEE")
                 .anyRequest().hasRole("OWNER"))

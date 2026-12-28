@@ -176,3 +176,12 @@ flowchart LR
 - 운영 반영 시 Spring Boot에서 Flyway V13 적용을 확인한 뒤 프론트를 배포한다. 운영 화면 경로는 `/app/suggestions`이다.
 - 주간 알림은 별도로 예약된 에이전트가 운영 DB의 `suggestion_daily_counts` 뷰를 읽는다. 한국 시간 월요일 오전 9시부터 다음 월요일 오전 9시 직전까지 등록된 건수를 합산한다. 상태 변경은 집계에 영향을 주지 않는다. 새 글이 있을 때만 건수와 게시판 링크를 알린다.
 - 뷰의 `report_day`는 각 집계 구간이 끝나는 한국 날짜다. 월요일을 기준일로 잡고 `report_day > 기준일 - 7 AND report_day <= 기준일`로 조회한다. 예약 설정과 Neon 연결은 앱 배포와 별도로 관리한다.
+
+## 개발자와 건의 알림 (V14)
+
+- 개발자 계정으로 로그인하면 `/app/developer`로 이동한다. 전체 건의 검색, 상태 변경, 발송 현황 확인과 비밀번호 변경만 제공한다. 직원 작성자 이름은 역할로 대신 표시한다. 본문에는 개인정보를 쓰지 않도록 안내한다.
+- Spring Boot 최초 기동 시 서버에 `BOARDGAME_DEVELOPER_ID`(기본 developer)와 `BOARDGAME_DEVELOPER_PASSWORD`(14자 이상, 최대 72바이트)를 설정하면 계정을 한 번 생성한다. 운영과 로컬 비밀번호는 각각 다르게 발급한다. 계정 생성 확인 후 초기 비밀번호 환경변수를 제거한다. 기존 계정은 덮어쓰지 않는다.
+- 개인 Google Apps Script 프로젝트에서 [발송 코드](deploy/SuggestionMail.gs)의 YOUR_EMAIL_ADDRESS를 본인 주소로 바꾼다. setup을 실행하고 MailApp 발송 권한을 승인한다. 웹 앱으로 새 배포하고 실행 사용자는 나, 액세스는 모든 사용자(비로그인 요청 포함)로 선택한다. 편집 권한은 공유하지 않는다.
+- 웹 앱의 /exec URL은 BOARDGAME_MAIL_URL, 프로젝트 설정의 스크립트 속성 BOARDGAME_MAIL_SECRET은 같은 이름의 서버 환경변수로 설정한다. 프론트엔드나 Git에 넣지 않는다. Windows에서는 deploy/Set-BoardMail.ps1로 입력한 값을 .npm-cache/cafe-mail.xml에 저장할 수 있다. PowerShell의 Import-Clixml로 불러와 UserName은 URL, GetNetworkCredential().Password는 비밀키로 서버 프로세스에 전달한다. 파일만 저장하면 자동으로 적용되지는 않는다.
+- 두 값이 설정된 이후의 신규 건의만 같은 DB 트랜잭션에서 발송 대기열에 등록한다. 커밋 직후 서명한 요청을 보낸다. 제목, 본문, 작성자는 보내지 않는다. 발송 요청은 5분간 유효하며 스크립트가 전송 키를 7일간 보관해 중복을 줄인다. 일시 오류는 5초, 20초, 80초 후 재시도하고 앱 재시작 시 미처리 항목을 복구한다. 발송 접수는 MailApp 호출 성공을 의미하며 실제 수신함 도착을 보장하지 않는다.
+- 테스트는 저장소 루트에서 node backend/test/suggestion-mail.mjs 및 백엔드 패키징 후 node backend/test/work-changes.mjs --hosted로 실행한다. 모의 발송을 사용하며 실메일은 전송하지 않는다.

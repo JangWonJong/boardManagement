@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Suggestions } from './pages/Suggestions'
 import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
@@ -11,7 +11,7 @@ import { PersonalSchedule } from './PersonalSchedule'
 import { duration, PayStatement } from './pages/PayStatement'
 import { WorkChanges } from './WorkChanges'
 
-type Role = 'OWNER' | 'EMPLOYEE'
+type Role = 'OWNER' | 'EMPLOYEE' | 'DEVELOPER'
 type Session = { role: Role | null; csrf: string; initialPassword?: boolean }
 const demoKey = 'cafe.demo.role'
 const base = import.meta.env.BASE_URL
@@ -25,7 +25,7 @@ async function session(): Promise<Session> {
   return data
 }
 
-export function AccountBar({ employee = false }) {
+export function AccountBar({ employee = false, developer = false }) {
   const { toast } = useFeedback()
   async function logout() {
     try {
@@ -35,16 +35,16 @@ export function AccountBar({ employee = false }) {
       location.replace(base)
     } catch { toast('로그아웃에 실패했습니다. 연결을 확인해 주세요.',true) }
   }
-  return <div className={employee || isDemo ? "account-bar" : "account-bar owner-tools"}>
-    <strong>{employee ? <><Dice5 size={19}/> 직원 메뉴</> : '사장님'}{isDemo && ' · 체험용'}</strong>
+  return <div className={employee || developer || isDemo ? "account-bar" : "account-bar owner-tools"}>
+    <strong>{developer ? <><Dice5 size={19}/> 개발자 메뉴</> : employee ? <><Dice5 size={19}/> 직원 메뉴</> : '사장님'}{isDemo && ' · 체험용'}</strong>
     {isDemo && <a href="/staff-demo/">직원 요청 승인함</a>}
-    {!employee && !isDemo && <PasswordSettings initial={false} owner/>}
+    {!employee && !developer && !isDemo && <PasswordSettings initial={false} owner/>}
     <button onClick={logout}>로그아웃</button>
   </div>
 }
 
 export function Access({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [current, setCurrent] = useState<Session>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -80,13 +80,25 @@ export function Access({ children }: { children: ReactNode }) {
         })
         if (res.status === 401) return setError(invalid)
         if (!res.ok) throw new Error()
-        location.replace(pathname === '/suggestions' ? base + 'suggestions' : base)
+        const post = new URLSearchParams(search).get('post')
+        const destination = pathname === '/suggestions' || pathname === '/developer' ? pathname.slice(1) : ''
+        location.replace(base + destination + (destination && post && /^\d+$/.test(post) ? '?post=' + post : ''))
       }
     } catch { setError('연결을 확인하고 새로고침해 주세요.') }
     finally { setBusy(false) }
   }
 
   if (!current && !error) return <main className="access-page"><Loading label="로그인 상태 확인 중" compact/></main>
+  if (!isDemo && current?.role === 'DEVELOPER') {
+    if (pathname !== '/developer') return <Navigate replace to={{ pathname:'/developer', search: pathname === '/suggestions' ? search : '' }}/>
+    return <main className="personal developer-page">
+      <div className="personal-tools">
+        <PasswordSettings initial={false} developer/>
+        <AccountBar developer/>
+      </div>
+      <Suggestions developer/>
+    </main>
+  }
   if (current?.role === 'OWNER') return <>{children}</>
   if (current?.role === 'EMPLOYEE' && pathname === '/suggestions') return <main className="personal"><Suggestions employee /></main>
   if (current?.role === 'EMPLOYEE') return <EmployeeHome initialPassword={!!current.initialPassword} />
@@ -102,7 +114,7 @@ export function Access({ children }: { children: ReactNode }) {
   </form></main>
 }
 
-function PasswordSettings({ initial,owner=false }: { initial: boolean;owner?: boolean }) {
+function PasswordSettings({ initial, owner=false, developer=false }: { initial: boolean; owner?: boolean; developer?: boolean }) {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -117,7 +129,7 @@ function PasswordSettings({ initial,owner=false }: { initial: boolean;owner?: bo
     setBusy(true)
     setMessage('')
     try {
-      await api(owner ? '/owner/password' : '/me/password', 'POST', { currentPassword, newPassword })
+      await api(developer ? '/developer/password' : owner ? '/owner/password' : '/me/password', 'POST', { currentPassword, newPassword })
       setNotice(false)
       setOpen(false)
       setMessage('비밀번호를 변경했습니다. 다른 기기에서는 다시 로그인해 주세요.')

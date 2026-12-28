@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHmac } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
+import { createServer } from 'node:http'
 import pg from 'pg'
 import gateway from '../../netlify/functions/store-api.mjs'
 
@@ -29,6 +30,26 @@ async function send(target, options) {
   request.headers.set('origin', 'https://store.test')
   return gateway(request)
 }
+// Always override inherited credentials. The test only talks to this loopback server.
+const devPassword = randomUUID()
+const mailRequests = []
+const mailServer = createServer(async (req,res) => {
+  let text = ''
+  for await (const chunk of req) text += chunk
+  const message = JSON.parse(text)
+  const key = message.message.split('|')[2]
+  const first = !mailRequests.some(item => item.key === key)
+  mailRequests.push({message, path:req.url, key})
+  const status = message.message.includes('|BUG|') ? 401 : first ? 503 : 200
+  res.writeHead(status,{'Content-Type':'application/json'})
+  res.end(status===200?'sent:'+key:'error')
+})
+mailServer.listen(0,'127.0.0.1')
+await once(mailServer, 'listening')
+Object.assign(process.env, {
+  BOARDGAME_DEVELOPER_ID:'test-developer',BOARDGAME_DEVELOPER_PASSWORD:devPassword,
+  BOARDGAME_MAIL_SECRET:'test-only',BOARDGAME_MAIL_URL:''
+})
 const schema = 'api_test_' + randomUUID().replaceAll('-', '')
 const db = new pg.Client('postgresql://boardgame:boardgame_local@127.0.0.1:54329/boardgame')
 const jar = process.env.TEST_JAR || 'backend/target/cafe-manager-0.1.0-SNAPSHOT.jar'
@@ -36,7 +57,7 @@ let server, url, logs = ''
 async function start() {
   logs = ''
   server = spawn('java', ['-jar', jar, ...(hosted ? ['--spring.profiles.active=hosted'] : []),
-    '--server.port=0', '--server.address=127.0.0.1',
+    '--boardgame.mail.test-port='+mailServer.address().port, '--server.port=0', '--server.address=127.0.0.1',
     '--spring.datasource.url=jdbc:postgresql://127.0.0.1:54329/boardgame?currentSchema=' + schema,
     '--spring.flyway.schemas=' + schema, '--spring.flyway.default-schema=' + schema])
   server.stdout.on('data', chunk => logs += chunk)
@@ -116,6 +137,44 @@ try {
     await secondOwner(statusPath,409,change)
     assert.equal((await emp(board))[0].status,'REVIEWING')
     await owner(statusPath,204,{previous:'REVIEWING',status:'DONE'})
+    const developer = await login('test-developer',devPassword)
+    assert.equal((await developer('/session')).role,'DEVELOPER')
+    for (const path of ['/staff','/shifts','/payroll?month=2025-01','/me/payroll?month=2025-01','/staff-history']) {
+      await developer(path,403)
+    }
+    await developer(board,403,post)
+    await developer('/owner/password',403,{})
+    await owner('/developer/mail',403)
+    await emp('/developer/mail',403)
+    await owner('/developer/password',403,{})
+    await emp('/developer/password',403,{})
+    await db.query("UPDATE accounts SET login_name='private-employee' WHERE username='a'")
+    const devPosts=await developer(board)
+    assert.equal(devPosts.length,2)
+    assert.ok(!JSON.stringify(devPosts).includes('private-employee'))
+    assert.equal((await owner(board))[1].author,'private-employee')
+    await db.query("UPDATE accounts SET login_name=NULL WHERE username='a'")
+    await developer(statusPath,204,{previous:'DONE',status:'REVIEWING'})
+    assert.equal((await emp(board))[0].status,'REVIEWING')
+    const changedPassword = randomUUID()
+    await developer('/developer/password',204,{currentPassword:devPassword,newPassword:changedPassword})
+    await login('test-developer',devPassword,401)
+    await login('test-developer',changedPassword)
+    for (let i=0;i<120 && (await developer('/developer/mail')).pending;i++) await wait(100)
+    assert.deepEqual(await developer('/developer/mail'),{configured:true,pending:0,failed:1,sent:1})
+    assert.equal(mailRequests.length,3)
+    const ideas = mailRequests.filter(r=>r.message.message.includes('|IDEA|'))
+    assert.equal(ideas.length,2)
+    assert.equal(ideas[0].key,ideas[1].key)
+    assert.ok(ideas[0].message.message.startsWith(suggestion+'|IDEA|'))
+    for(const request of mailRequests){
+      assert.equal(request.message.signature,createHmac('sha256','test-only').update(request.message.message).digest('base64'))
+      assert.equal(request.path,'/exec')
+      assert.deepEqual(Object.keys(request.message).sort(),['message','signature'])
+      assert.ok(!JSON.stringify(request.message).includes('달력'))
+      assert.ok(!JSON.stringify(request.message).includes('주말 강조'))
+    }
+    console.log('PASS developer isolation, anonymization, password and mail acceptance, rejection, retry')
     await db.query("UPDATE suggestions SET created_at=CASE WHEN id=$1 THEN timestamptz '2026-12-25 08:59:59+09' ELSE timestamptz '2026-12-25 09:00:00+09' END",[suggestion])
     assert.deepEqual((await db.query('SELECT report_day::text,post_count::int FROM suggestion_daily_counts ORDER BY 1')).rows,
       [{report_day:'2026-12-25',post_count:1},{report_day:'2026-12-26',post_count:1}])
@@ -491,6 +550,7 @@ try {
   console.error(logs.split('\n').filter(line=>/ERROR|Caused by:/.test(line)).slice(-6))
   throw error
 } finally {
+  mailServer.close()
   await stop()
   if (created) await db.query('DROP SCHEMA '+schema+' CASCADE')
   await db.end()

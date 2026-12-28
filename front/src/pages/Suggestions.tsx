@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronLeft, MessageSquarePlus, Plus, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Mail, Search, ChevronDown, ChevronLeft, MessageSquarePlus, Plus, RefreshCw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useFeedback } from '../Feedback'
 import { Loading } from '../Loading'
 import { api } from '../operations'
@@ -23,14 +23,21 @@ const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: 'short', day: 'numeric',
 })
 
-export function Suggestions({ employee = false }: { employee?: boolean }) {
+type MailInfo = { configured: boolean; pending: number; sent: number; failed: number }
+
+export function Suggestions({ employee = false, developer = false }: { employee?: boolean; developer?: boolean }) {
+  const [params, setParams] = useSearchParams()
+  const [mail, setMail] = useState<MailInfo>()
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<Category | 'ALL'>('ALL')
+  const linkedId = Number(params.get('post')) || undefined
   const { toast } = useFeedback()
   const [posts, setPosts] = useState<Post[]>([])
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL')
-  const [expanded, setExpanded] = useState<number>()
+  const [expanded, setExpanded] = useState<number | undefined>(linkedId)
   const [writing, setWriting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [title, setTitle] = useState('')
@@ -45,12 +52,27 @@ export function Suggestions({ employee = false }: { employee?: boolean }) {
 
   useEffect(() => {
     let ignore = false
+    if (developer) {
+      api<MailInfo>('/developer/mail')
+        .then(data => { if (!ignore) setMail(data) })
+        .catch(() => { if (!ignore) setMail(undefined) })
+    }
     api<Post[]>('/suggestions')
       .then(data => { if (!ignore) setPosts(data) })
       .catch(() => { if (!ignore) setError('건의를 불러오지 못했어요. 새로고침해 주세요.') })
       .finally(() => { if (!ignore) setLoading(false) })
     return () => { ignore = true }
-  }, [revision])
+  }, [revision, developer])
+
+  useEffect(() => {
+    if (linkedId && !loading && !error) {
+      document.getElementById('suggestion-' + linkedId)?.scrollIntoView({block:'center'})
+    }
+  }, [linkedId, loading, error])
+
+  function clearLink() {
+    if (linkedId) setParams({}, { replace:true })
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -63,6 +85,7 @@ export function Suggestions({ employee = false }: { employee?: boolean }) {
       setBody('')
       setCategory('IMPROVEMENT')
       setFilter('ALL')
+      clearLink()
       setExpanded(id)
       toast('건의를 등록했어요.')
       refresh()
@@ -84,18 +107,35 @@ export function Suggestions({ employee = false }: { employee?: boolean }) {
     } finally { setSaving(false) }
   }
 
-  const shown = posts.filter(post => filter === 'ALL' || post.status === filter)
+  const matches = posts.filter(post => (kind === 'ALL' || post.category === kind)
+    && (post.title + ' ' + post.body).toLowerCase().includes(query.trim().toLowerCase()))
+  const shown = matches.filter(post => filter === 'ALL' || post.status === filter)
   return <div className="suggest-board">
     {employee && <Link className="suggest-link" to="/"><ChevronLeft size={17}/>내 근무와 급여</Link>}
-    <div className={employee ? 'personal-heading' : 'management-heading'}>
-      <h2>건의 게시판</h2>
+    <div className={employee || developer ? 'personal-heading' : 'management-heading'}>
+      <h2>{developer ? '건의 관리' : '건의 게시판'}</h2>
     </div>
-    <div className="suggest-intro">
-      <p>{employee ? '내가 올린 건의와 처리 상태를 확인하세요. 사장님도 볼 수 있어요.' : '직원과 사장님이 올린 건의를 모아 보고 처리 상태를 바꿀 수 있어요.'}</p>
+    {developer ? <>
+      <div className="dev-delivery">
+        <Mail size={19}/>
+        <strong>{!mail ? loading ? '메일 설정 확인 중' : '메일 상태 확인 불가' :
+          mail.configured ? '새 건의 메일 알림 켜짐' : '메일 발송 설정 필요'}</strong>
+        {mail?.configured && <span>발송 접수 {mail.sent} · 대기 {mail.pending} · 실패 {mail.failed}</span>}
+      </div>
+      <div className="dev-search">
+        <label><Search size={18}/><input aria-label="건의 검색" placeholder="제목이나 내용 검색" type="search" value={query}
+          onChange={e=>{clearLink();setQuery(e.target.value)}}/></label>
+        <select aria-label="건의 분류" value={kind} onChange={e=>{clearLink();setKind(e.target.value as Category | 'ALL')}}>
+          <option value="ALL">모든 분류</option>
+          {Object.entries(categories).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
+    </> : <div className="suggest-intro">
+      <p>{employee ? '내가 올린 건의와 처리 상태를 확인하세요. 사장님과 개발자가 함께 확인해요.' : '직원과 사장님이 올린 건의를 모아 보고 처리 상태를 바꿀 수 있어요.'}</p>
       <button type="button" className="suggest-primary" aria-expanded={writing} onClick={() => setWriting(!writing)}>
         {!writing && <Plus size={17}/>}{writing ? '작성 접기' : '건의 쓰기'}
       </button>
-    </div>
+    </div>}
     {writing && <form className="suggest-form panel" onSubmit={submit}>
       <label>분류<select value={category} onChange={e => setCategory(e.target.value as Category)}>
         {Object.entries(categories).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
@@ -103,30 +143,31 @@ export function Suggestions({ employee = false }: { employee?: boolean }) {
       <label>제목<input required maxLength={80} value={title} onChange={e => setTitle(e.target.value)}
         placeholder="예) 근무표에서 주말이 더 잘 보이면 좋겠어요"/></label>
       <label>내용<textarea required maxLength={1500} rows={5} value={body} onChange={e => setBody(e.target.value)}
-        placeholder="어떤 화면에서 무엇이 불편했나요? 개인정보나 비밀번호는 적지 마세요."/></label>
+        placeholder="어떤 화면에서 무엇이 불편했나요? 사장님과 개발자가 확인하니 개인정보나 비밀번호는 적지 마세요."/></label>
       <div><small>{body.length} / 1,500자</small>
         <button className="suggest-primary" disabled={saving || !title.trim() || !body.trim()}>건의 등록</button>
       </div>
     </form>}
     <div className="suggest-filters" role="group" aria-label="처리 상태별 보기">
       {(['ALL','OPEN','REVIEWING','DONE'] as const).map(key =>
-        <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+        <button key={key} aria-pressed={filter === key} onClick={() => { clearLink(); setFilter(key) }}>
           {key === 'ALL' ? '전체' : statuses[key]}
-          <span>{key === 'ALL' ? posts.length : posts.filter(p => p.status === key).length}</span>
+          <span>{key === 'ALL' ? matches.length : matches.filter(p => p.status === key).length}</span>
         </button>)}
       <button aria-label="새로고침" disabled={saving || loading} onClick={refresh}><RefreshCw size={16}/></button>
     </div>
+    {linkedId && !error && !loading && !posts.some(p => p.id === linkedId) && <p role="status">해당 건의를 찾을 수 없거나 열람 권한이 없어요.</p>}
     <div className="suggest-list panel">
       {loading ? <Loading label="건의 불러오는 중"/> : error ? <p role="alert">{error}</p> :
         !shown.length ? <div className="suggest-empty"><MessageSquarePlus size={28}/>
-          <strong>{filter === 'ALL' ? '아직 등록된 건의가 없어요.' : '이 상태의 건의가 없어요.'}</strong>
-          {filter === 'ALL' && <span>불편한 점이나 필요한 기능을 남겨 주세요.</span>}
-        </div> : shown.map(post => <div key={post.id} className="suggest-row">
+          <strong>{query || kind !== 'ALL' ? '검색한 조건에 맞는 건의가 없어요.' : filter === 'ALL' ? '아직 등록된 건의가 없어요.' : '이 상태의 건의가 없어요.'}</strong>
+          {!developer && filter === 'ALL' && <span>불편한 점이나 필요한 기능을 남겨 주세요.</span>}
+        </div> : shown.map(post => <div key={post.id} id={'suggestion-' + post.id} className="suggest-row">
           <button className="suggest-summary" aria-expanded={expanded === post.id}
-            onClick={() => setExpanded(expanded === post.id ? undefined : post.id)}>
+            onClick={() => {clearLink();setExpanded(expanded === post.id ? undefined : post.id)}}>
             <span className={'suggest-status ' + post.status}>{statuses[post.status]}</span>
             <span><strong>{post.title}</strong>
-              <small>{categories[post.category]} · {employee ? '' : post.author + ' · '}{date.format(new Date(post.createdAt))}</small>
+              <small>{developer && '#' + post.id + ' · '}{categories[post.category]} · {employee ? '' : post.author + ' · '}{date.format(new Date(post.createdAt))}</small>
             </span>
             <ChevronDown size={17}/>
           </button>
