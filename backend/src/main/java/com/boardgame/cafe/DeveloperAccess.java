@@ -1,6 +1,8 @@
 package com.boardgame.cafe;
 
 import java.nio.charset.StandardCharsets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/developer")
 class DeveloperAccess {
+    private static final Logger log = LoggerFactory.getLogger(DeveloperAccess.class);
     private final JdbcTemplate db;
     private final SuggestionNotifications notifications;
 
@@ -28,7 +31,9 @@ class DeveloperAccess {
             if (password.isBlank()) return;
             if (!login.matches("[a-zA-Z0-9_.-]{3,30}") || password.strip().length() < 14 ||
                     password.getBytes(StandardCharsets.UTF_8).length > 72) {
-                throw new IllegalArgumentException("Invalid developer account configuration");
+                // A provisioning error must never disable the store or weaken the password rules.
+                log.error("Developer provisioning skipped: invalid login or password length");
+                return;
             }
             db.update("""
                 INSERT INTO accounts(username,role,password_hash)
@@ -37,7 +42,7 @@ class DeveloperAccess {
             if (!Boolean.TRUE.equals(db.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM accounts WHERE username=? AND role='DEVELOPER')
                 """, Boolean.class,login))) {
-                throw new IllegalStateException("Developer login is already in use");
+                log.error("Developer provisioning skipped: login already in use");
             }
         };
     }
