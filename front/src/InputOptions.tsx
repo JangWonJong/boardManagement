@@ -26,57 +26,7 @@ export function InputSwitch({ title, direct, choose }: Mode & { title: string })
   </div>
 }
 
-export function TimeSwitch(mode: Mode) {
-  return <div>
-    <InputSwitch title="근무시간" {...mode} />
-    {mode.direct && <small className="entry-hint">24시간 기준 · 930 → 09:30, 1830 → 18:30</small>}
-  </div>
-}
-
-function parseTime(raw:string) {
-  if (raw==='0' || raw==='00') return '00:00'
-  const match = raw.match(/^([01]?\d|2[0-3]):?([0-5]\d)$/)
-  return match ? match[1].padStart(2,'0') + ':' + match[2] : ''
-}
-
-type ClockProps = {
-  label:string; direct:boolean; value:string; onChange:(time:string)=>void; name?:string
-}
-function Clock({label,direct,value,onChange,name}:ClockProps) {
-  const [typed,setTyped] = useState<string>()
-  const raw = typed !== undefined && parseTime(typed) === value ? typed : value
-  return <label>{label}
-    {direct ? <input type="text" inputMode="numeric" autoComplete="off" placeholder="시:분" required
-      value={raw} maxLength={5} pattern="0{1,2}|([01]?[0-9]|2[0-3]):?[0-5][0-9]" title="시간을 0930 또는 09:30 형식으로 입력하세요."
-      onFocus={e=>e.currentTarget.select()}
-      onChange={e=>{setTyped(e.target.value);onChange(parseTime(e.target.value))}}
-      onBlur={()=>{if(value) setTyped(undefined)}}/>
-      : <input type="time" required value={value} onChange={e=>{setTyped(undefined);onChange(e.target.value)}}
-          onClick={e=>{try { e.currentTarget.showPicker?.() } catch { /* Native keyboard controls remain available */ }}}/>}
-    {name && <input type="hidden" name={name} value={value}/>}
-    {direct && raw && !value && <small className="entry-warning">시와 분을 확인해 주세요.</small>}
-  </label>
-}
-
-type Pair = {start:string;end:string}
-export function Clocks({times,update,direct,actual=false,named=false}:{
-  times:Pair;update:(part:Partial<Pair>)=>void;direct:boolean;actual?:boolean;named?:boolean
-}){
-  return <>{(['start','end'] as const).map(key=><Clock key={key} direct={direct}
-    name={named?key:undefined} label={(actual?'실제 ':'')+(key==='start'?'출근':'퇴근')}
-    value={times[key]} onChange={v=>update({[key]:v})}/>)}</>
-}
-
-export function FormTimes({start,end,actual=false}:Pair & {actual?:boolean}){
-  const mode=useDirect('time')
-  const [times,setTimes]=useState({start,end})
-  return <>
-    <TimeSwitch {...mode}/>
-    <div className="operation-fields clock-fields">
-      <Clocks direct={mode.direct} times={times} update={part=>setTimes(t=>({...t,...part}))} named actual={actual}/>
-    </div>
-  </>
-}
+export { Clocks } from './ShiftClocks'
 
 export function WageInput({ value, change, name }: { value:string; change:(v:string)=>void; name?:string }) {
   const [editing,setEditing] = useState(false)
@@ -124,10 +74,9 @@ export function FormBreak({minutes}:{minutes:number}) {
   return <Quantity name="break" value={value} change={setValue}/>
 }
 
-export function Reason() {
-  const [reason,setReason]=useState('')
+export function Reason({reason,setReason}:{reason:string; setReason:(value:string)=>void}) {
   return <div>
-    <input aria-label="변경 사유" name="reason" maxLength={300} placeholder="변경 사유 직접 입력" required
+    <input aria-label="변경 사유" name="reason" maxLength={300} placeholder="변경 사유를 입력하거나 선택하세요" required pattern=".*\S.*" title="변경 사유를 입력해 주세요."
       value={reason} onChange={e=>setReason(e.target.value)}/>
     <div className="entry-chips" role="group" aria-label="변경 사유 빠른 선택">
       {['마감 지연','추가 근무','조기 퇴근'].map(r=><button type="button" key={r}

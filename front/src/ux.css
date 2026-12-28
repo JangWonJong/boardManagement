@@ -1,0 +1,133 @@
+/* Compact calendar cells keep minutes and the next-day marker together. */
+.roster .shift-tag {grid-template-columns:minmax(0,1fr)}
+.roster .shift-tag .calendar-time,.my-calendar .calendar-time {
+  display:flex;flex-wrap:wrap;align-items:center;line-height:1.35;font-size:11px;
+  overflow:visible;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.calendar-time em {display:none;font-style:normal}
+.calendar-time time + time::before {content:'–'}
+.calendar-time sup {font-size:8px;vertical-align:super;line-height:0;margin-right:1px;font-weight:700}
+.my-calendar .calendar-time {flex-direction:column}
+.my-calendar .calendar-time time + time::before {content:none}
+@container (max-width:740px) {
+  .roster .shift-tag .calendar-time {flex-direction:column;font-size:10px;letter-spacing:-.35px}
+  .roster .calendar-time time + time::before {content:none}
+  .roster .calendar-time em {display:block}
+  .roster .calendar-time em ~ time {display:none}
+}
+@media (max-width:600px) {
+  .my-calendar .calendar-time {font-size:10px;letter-spacing:-.35px}
+  .my-calendar .calendar-time em {display:block;font-size:10px}
+  .my-calendar .calendar-time em ~ time {display:none}
+}
+.app .date-pick button[aria-label^="선택 달력"],.app .roster>.line>button,.personal .personal-month button {
+  min-width:44px;min-height:44px;padding:6px
+}
+.batch .manual-toggle {margin-bottom:14px}
+.batch .excel-only {grid-template-columns:minmax(0,1fr)}
+.batch .operation-form[hidden] {display:none}
+.batch .duplicate-note {background:var(--soft);padding:12px;border-radius:12px;display:grid;gap:8px;margin-bottom:12px}
+.duplicate-note p {margin:0;font-weight:600}
+.bulk-row .bulk-kind {overflow-wrap:anywhere;white-space:normal}
+.first-schedule {min-width:0}
+.first-schedule summary,.holiday-week summary {font-size:14px;cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+.first-schedule > :not(summary) {margin-top:12px}
+.first-schedule > small {display:block}
+.week-progress {display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;justify-content:space-between}
+.holiday-form .holiday-week summary {
+  display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:4px 8px;
+}
+.holiday-form .holiday-week {padding:5px 12px}
+.holiday-form .holiday-week[open] {padding-bottom:14px}
+.holiday-week summary::-webkit-details-marker {display:none}
+.holiday-week summary::after {
+  content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px 0
+}
+.holiday-week[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
+.holiday-week summary strong {color:var(--pine);font-size:13px;text-align:right}
+@media (max-width:420px) {
+  .holiday-form .holiday-week summary {grid-template-columns:1fr auto}
+  .holiday-week summary strong {grid-area:2/1;text-align:left}
+  .holiday-week summary::after {grid-area:1/2/3}
+}
+.personal .my-pay .pending-link {
+  grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  background:#ffffff17;border:1px solid #ffffff40;border-radius:12px;color:inherit;
+  margin-top:12px;min-height:44px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer
+}
+.daily .task b[data-empty=true] {color:var(--quiet);font-weight:500}
+.daily .empty-day {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.empty-day a {color:var(--pine);padding:10px 0;font-weight:600}
+.secret-field {margin:16px 0}
+.secret-field > div {position:relative}
+.access-card .secret-field label,.password-settings .secret-field label {margin:0 0 6px}
+:is(.access-card,.owner-tools,.personal,.password-settings) .secret-field input {padding-right:48px;margin:0}
+:is(.access-card,.password-settings) .secret-field div button[type=button] {
+  position:absolute;inset:0 0 0 auto;display:grid;place-items:center;width:44px;padding:0;
+  border:0;box-shadow:none;background:transparent;color:var(--quiet);margin:0
+}
+.access-card .account-help {display:block;margin-top:16px;color:var(--quiet);line-height:1.6;word-break:keep-all}
+
+.closing-checks,.bulk-comparison,.request-history {border-top:1px solid var(--line);margin-top:16px;padding:0}
+.closing-checks {list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:0 20px;margin-bottom:0}
+.closing-checks li,.review-filter,.history-filters,.bulk-comparison>div {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between
+}
+.closing-checks li {padding:10px 0;min-height:60px;font-size:14px;border-bottom:1px solid var(--line)}
+.closing-checks li>span {flex:1 1 130px}
+.closing-checks strong {display:block;margin-top:3px;font-size:13px;color:var(--rust);line-height:1.55}
+.closing-checks [data-ready=true] strong {display:inline-block;margin:0 0 0 10px;color:var(--quiet);font-weight:500}
+.closing-checks [data-ready=true] strong::before {content:'✓ ';color:var(--pine)}
+.closing-checks a {color:var(--pine);padding:10px 6px;font-size:14px;text-underline-offset:4px}
+.review-filter,.history-filters {justify-content:flex-start;margin:10px 0}
+.payroll-person {scroll-margin-top:96px}
+.payroll-person,.operation-row,.my-today,.personal-heading,.suggest-form,.bulk-comparison,.changes article,.bulk-row,.holiday-form {
+  min-width:0;overflow-wrap:anywhere
+}
+.operation-row>span,.operation-row>div,.my-today .line>div,.my-today>div>div,.personal-heading h1,.bulk-row strong {min-width:0;max-width:100%}
+.bulk-comparison {padding:14px;background:var(--soft);border-radius:14px;border:none;font-size:14px}
+.bulk-comparison h4 {margin:0 0 10px}
+.bulk-comparison table {width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+.bulk-comparison :is(td,th) {border-bottom:1px solid var(--line);padding:8px 4px;text-align:right;word-break:keep-all}
+.bulk-comparison th:first-child {width:23%;text-align:left}
+.bulk-comparison>div {padding:12px 0 5px}
+.bulk-comparison>div strong {font-size:18px;color:var(--pine)}
+.request-history>summary {padding:14px 0;font-weight:650;font-size:15px;cursor:pointer}
+.personal .changes .history-filters button,.app .review-filter button {border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px;border-radius:12px;font-size:13px;min-height:42px;cursor:pointer}
+.personal .changes .history-filters button[aria-pressed=true],.app .review-filter button[aria-pressed=true] {
+  background:var(--action);color:var(--on-action);border-color:transparent
+}
+.personal .changes article:focus {outline:2px solid var(--pine);outline-offset:3px}
+.suggest-form>div {flex-wrap:wrap;gap:8px}
+.suggest-form button.secondary {font:inherit;color:var(--ink);background:var(--soft);border-radius:12px;padding:10px;border:1px solid var(--line)}
+@media screen and (max-width:900px) {
+  html[data-writing] :is(.app nav.tabs,.employee-nav) {visibility:hidden;pointer-events:none}
+  html[data-writing] body {padding-bottom:var(--keyboard-space,0px)}
+  html[data-writing] dialog[open] {max-height:calc(100dvh - var(--keyboard-space,0px) - 20px);margin-bottom:calc(var(--keyboard-space,0px) + 10px)}
+  html[data-writing] :is(input,textarea,button) {scroll-margin-block:70px}
+  html :is(.app,.personal,.access-page,dialog) :is(input,textarea,select):not([type=checkbox],[type=radio]) {font-size:max(16px,1rem)}
+  .app :is(.operation-actions,.pay-buttons,.closing-checks,.review-filter,.payment-controls,.holiday-form,.suggest-form) button,
+  .personal :is(.history-filters,.changes article,.suggest-form,.statement-tools) button,.app .payroll-person>summary {min-height:44px}
+  .app .bulk-row {min-height:44px}
+  .app .bulk-row strong {white-space:normal}
+  .personal .suggest-form>div {flex-wrap:wrap}
+  .personal .changes .history-filters {gap:6px}
+  .personal .personal-heading,.app .day-heading {flex-wrap:wrap}
+  .payroll-person .review-filter button,.review-filter button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .workspace-content .management-heading select {max-width:100%;min-width:0}
+  .app .bulk-list .bulk-row {grid-template-columns:20px 72px minmax(0,1fr) minmax(55px,30%)}
+  .app .bulk-list .bulk-row small {grid-column:2/-1}
+  .app .bulk-comparison :is(th,td) {overflow-wrap:anywhere}
+  .app .bulk-summary,.app .bulk-selection,.app-confirm p {overflow-wrap:anywhere}
+  .app .closing-checks a {display:flex;align-items:center;min-height:44px}
+  .personal .changes .history-filters button {min-height:44px}
+}
+@media print {
+  @page {size:A4;margin:14mm 13mm}
+  html:has(.statement-print),html body:has(> .statement-print) {height:auto;min-height:0;overflow:visible;color-scheme:light;background:white}
+  .statement-print .statement-sheet {color:#111;font-variant-numeric:tabular-nums}
+  .statement-print :is(h2,h3,.pay-kicker,.pay-total) {break-after:avoid}
+  .statement-print :is(.pay-total,.pay-detail,p) {break-inside:avoid}
+  .statement-print .pay-total {border:1px solid #888}
+  .statement-print .pay-detail {display:grid;grid-template-columns:1fr auto}
+}

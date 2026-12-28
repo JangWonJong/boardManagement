@@ -1,12 +1,14 @@
 import { useFeedback } from '../Feedback'
 import { employmentOn, rosterFilterKey, shiftName } from '../operations'
 import { ShiftPresets } from './ShiftPresets'
-import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Clocks, Quantity } from '../InputOptions'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { DraftNotice, useOwnerDrafts, useDraftGuard } from '../OwnerDrafts'
 import {WeekRoster} from './WeekRoster'
 import {breakNotice} from '../checks'
 import {storeToday} from '../operations'
 import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarTime } from '../CalendarTime'
 import { PatternEditor, BulkEdit, generate, type Weekly, type Preview } from './Planner'
 import { BatchSchedule } from './BatchSchedule'
 import { Link,useSearchParams } from 'react-router-dom'
@@ -14,11 +16,12 @@ import { duration } from './PayStatement'
 import { api, paidMinutes, dateKey, isDemo, money, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
 
 const initial = { id: 0, staffId: '', start: '18:00', end: '23:00', breakMinutes: '0' }
+type SingleDraft={draft:typeof initial;original?:Shift;date:string;person:number}
+const fields=(s:Shift)=>({id:s.id,staffId:String(s.staffId),start:s.start,end:s.end,breakMinutes:String(s.breakMinutes)})
 
 export function Schedule() {
   const { staff, shifts, mutate, loading, history, presets } = useOperations()
   const { ask,toast } = useFeedback()
-  const modeTime = useDirect('time')
   const calendar = useRef<HTMLDivElement>(null)
   const detail = useRef<HTMLDivElement>(null)
   function jumpTo(target: HTMLElement | null) {
@@ -27,20 +30,34 @@ export function Schedule() {
     target.scrollIntoView({block:'start'})
   }
   const [params]=useSearchParams()
-  const dayParam=params.get('date')||''
+  const {items,put}=useOwnerDrafts()
+  const [resume]=useState(()=>items.schedule as SingleDraft|undefined)
+  const [group]=useState(()=>items.scheduleGroup as {mode:'pattern'|'bulk'|'batch';month?:string;date?:string;preview?:Preview}|undefined)
+  const dayParam=resume?.date || group?.date || (group?.month?group.month+'-01':params.get('date'))||''
   const [date, setDate]=useState(()=>new Date((/^\d{4}-\d{2}-\d{2}$/.test(dayParam)&&Number.isFinite(Date.parse(dayParam))?dayParam:storeToday())+'T12:00:00'))
   const [week,setWeek]=useState(false)
   const [menu,setMenu]=useState('')
   const weekDays=Array.from({length:7},(_,i)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()-date.getDay()+i))
   const short=(d:Date)=>(d.getMonth()+1)+'/'+d.getDate()
 
-  const [person,setPerson]=useState(()=>Number(params.get("staff")) || (isDemo || dayParam ? 0 : Number(sessionStorage.getItem(rosterFilterKey)) || 0))
-  const [draft, setDraft] = useState(()=>({...initial,staffId:person?String(person):''}))
+  const [person,setPerson]=useState(()=>resume?.person ?? (Number(params.get("staff")) || (isDemo || dayParam ? 0 : Number(sessionStorage.getItem(rosterFilterKey)) || 0)))
+  const [draft, setDraft] = useState(()=>resume?.draft??({...initial,staffId:person?String(person):''}))
+  const [original,setOriginal]=useState(resume?.original)
+  const blank={...initial,staffId:person?String(person):''}
+  const baseline=original && draft.id ? fields(original) : blank
+  const dirty=!isDemo && (Object.keys(baseline) as (keyof typeof initial)[]).some(k=>baseline[k]!==draft[k])
+  const stale=draft.id!==0 && !shifts.some(s=>s.id===draft.id && s.date===original?.date && s.staffId===original?.staffId &&
+    s.start===original?.start && s.end===original?.end && s.breakMinutes===original?.breakMinutes)
+  useDraftGuard('근무 작성',dirty||!!items.scheduleGroup,loading)
+  async function discard(){
+    return !dirty || !!await ask({title:'작성 중인 근무를 지울까요?',detail:'다른 일정을 선택하면 지금 입력한 내용이 사라져요. 저장된 일정은 유지돼요.',
+      action:'초안 삭제',cancel:'계속 작성',danger:true})
+  }
   useEffect(()=>{
     if(isDemo || loading) return
     if(person && !staff.some(p=>p.id===person)){
       setPerson(0)
-      setDraft(initial)
+      if(!dirty)setDraft(initial)
     } else if(person) sessionStorage.setItem(rosterFilterKey,String(person))
     else sessionStorage.removeItem(rosterFilterKey)
   },[person,staff,loading])
@@ -59,9 +76,12 @@ export function Schedule() {
   const days = new Date(year, month + 1, 0).getDate()
   const offset = new Date(year, month, 1).getDay()
   const selected = dateKey(date)
+  useLayoutEffect(()=>{
+    put('schedule',dirty?{draft,original:draft.id?original:undefined,date:selected,person}:undefined)
+  },[put,dirty,draft,original,selected,person])
   const [exporting,setExporting]=useState(false)
-  const [preview,setPreview]=useState<Preview|undefined>(params.has("add")&&!isDemo&&staff.length?{rows:[]}:undefined)
-  const [mode,setMode]=useState<'pattern'|'bulk'>()
+  const [preview,setPreview]=useState<Preview|undefined>(group?.preview??(!resume&&!group&&params.has("add")&&!isDemo&&staff.length?{rows:[]}:undefined))
+  const [mode,setMode]=useState<'pattern'|'bulk'|undefined>(group?.mode==='batch'?undefined:group?.mode)
   const [fetching,setFetching]=useState(false)
   const batch=!!preview || !!mode
   const ym=selected.slice(0,7)
@@ -90,6 +110,7 @@ export function Schedule() {
     finally { setFetching(false) }
   }
   function closeMode(text=''){
+    put('scheduleGroup')
     setMode(undefined)
     const [summary, ...instructions] = text.split('. ')
     setMessage(instructions.join('. '))
@@ -105,19 +126,30 @@ export function Schedule() {
   }
   const label = (s: Shift) => [names.get(s.staffId),shiftName(s,presets),s.start].filter(Boolean).join(' ')+'–'+(s.end<=s.start?'익일 ':'')+s.end
 
-  function select(next: Date) {
+  async function select(next: Date,shift?:Shift,jump=false) {
+    if(!shift && dateKey(next)===selected){
+      if(jump)jumpTo(detail.current)
+      return
+    }
+    if(!await discard())return
     setDate(next)
-    setDraft({...initial, staffId:person?String(person):''})
+    setOriginal(shift)
+    setDraft(shift?fields(shift):blank)
     setMessage('')
+    if(jump)requestAnimationFrame(()=>jumpTo(detail.current))
   }
 
-  function edit(shift: Shift) {
-    setDraft({ ...shift, staffId: String(shift.staffId), breakMinutes: String(shift.breakMinutes) })
-    setMessage('')
+  async function startTask(open:()=>void){
+    if(!await discard())return
+    setDraft(blank)
+    setOriginal(undefined)
+    open()
   }
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if(stale||loading)return
+    if(!staff.some(s=>s.id===Number(draft.staffId)))return setMessage('직원을 다시 선택해 주세요.')
     const staffId = Number(draft.staffId)
     const breakMinutes = Number(draft.breakMinutes)
     if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes >= shiftLength(draft.start, draft.end)) {
@@ -142,7 +174,7 @@ export function Schedule() {
       detail:names.get(shift.staffId)+' · '+shift.date+' · '+shift.start+'–'+shift.end+'\n이 근무는 급여 집계에서도 제외됩니다.'})) return
     setMessage('저장 중…')
     const error = await mutate('/shifts/' + shift.id, 'DELETE')
-    if (!error && draft.id === shift.id) setDraft(initial)
+    if (!error && draft.id === shift.id) setDraft(blank)
     setMessage(error)
     if (!error) toast('근무 일정을 삭제했습니다.')
   }
@@ -153,7 +185,8 @@ export function Schedule() {
       <div className="line management-heading">
         <h2>근무표</h2>
         {!batch && <select aria-label="직원 필터" value={person} disabled={fetching} onChange={e=>{
-            setPerson(Number(e.target.value));setDraft({...initial,staffId:Number(e.target.value)?e.target.value:''});setMessage('')
+            const value=e.target.value
+            void startTask(()=>{setPerson(Number(value));setDraft({...initial,staffId:Number(value)?value:''});setMessage('')})
           }}>
             <option value="0">전체 직원</option>
             {staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
@@ -163,28 +196,30 @@ export function Schedule() {
         <div className="paper-tools" aria-label="근무표 작업">
           <div className="view-switch">{['월간','주간'].map((t,i)=><button key={t} aria-pressed={week===!!i} onClick={()=>setWeek(!!i)}>{t}</button>)}</div>
           {!isDemo && <>
-            <button className="operation-primary" disabled={busy} onClick={()=>{setMenu('');setPreview({rows:[]});setMessage('')}}><CalendarPlus size={16}/>근무 추가</button>
+            <button className="operation-primary" disabled={busy} onClick={()=>startTask(()=>{setMenu('');setPreview({rows:[]});setMessage('')})}><CalendarPlus size={16}/>근무 추가</button>
             <button className="secondary" disabled={busy} aria-expanded={menu==='make'} onClick={()=>setMenu(menu==='make'?'':'make')}>근무표 만들기</button>
             <button className="secondary" aria-expanded={menu==='more'} onClick={()=>setMenu(menu==='more'?'':'more')}>더보기</button>
           </>}
         </div>
         {menu && <div className="paper-tools sub-tools" onClick={()=>setMenu('')}>
           {menu==='make'?<>
-            <button disabled={busy} onClick={()=>plan(false)}>{month+1}월 정기 근무 미리보기</button>
-            <button disabled={busy} onClick={()=>plan(true)}>{priorMonth}월 일정 복사 → {month+1}월</button>
+            <button disabled={busy} onClick={()=>startTask(()=>plan(false))}>{month+1}월 정기 근무 미리보기</button>
+            <button disabled={busy} onClick={()=>startTask(()=>plan(true))}>{priorMonth}월 일정 복사 → {month+1}월</button>
           </>:<>
-            <button disabled={busy} onClick={()=>{setMessage('');setMode('pattern')}}>정기 근무 설정</button>
-            <button disabled={busy||!monthly.length} onClick={()=>{setMessage('');setMode('bulk')}}>일괄 수정 · 유형별 삭제</button>
-            <button disabled={busy} onClick={()=>{setPreview({rows:[]});setMessage('')}}>엑셀 업로드</button>
+            <button disabled={busy} onClick={()=>startTask(()=>{setMessage('');setMode('pattern')})}>정기 근무 설정</button>
+            <button disabled={busy||!monthly.length} onClick={()=>startTask(()=>{setMessage('');setMode('bulk')})}>일괄 수정 · 유형별 삭제</button>
+            <button disabled={busy} onClick={()=>startTask(()=>{setPreview({rows:[],excel:true});setMessage('')})}>엑셀 업로드</button>
             <button disabled={busy||exporting||!monthly.length} onClick={exportMonth}>{month+1}월 엑셀 다운로드</button>
           </>}
         </div>}
         <p className="month-recap">{week?"선택 주 · 출근일 기준":(month+1)+"월"} · {new Set(summaryRows.map(s=>s.staffId)).size}명 · {summaryRows.length}건 · {duration(summaryRows.reduce((n,s)=>n+paidMinutes(s),0))} · 예상 기본급 {money(summaryRows.reduce((n,s)=>n+shiftPay(s),0))}</p>
       </>}
+      {(dirty||!!items.scheduleGroup) && <DraftNotice/>}
       {mode==='pattern' && <PatternEditor month={ym} person={person} close={closeMode}/>}
       {mode==='bulk' && <BulkEdit rows={monthRows} month={ym} person={person} close={closeMode}/>}
-      {message && <p className="roster-status" role="status">{message}</p>}
+      {message && !dirty && <p className="roster-status" role="status">{message}</p>}
       {preview && <BatchSchedule person={person} preview={preview} selected={selected} close={(day,count)=>{
+        put('scheduleGroup')
         setPreview(undefined)
         if(day) {setBeforeAdd(new Set(shifts.map(s=>s.id)));setDate(new Date(day+'T12:00:00'));setDraft({...initial,staffId:person?String(person):''});setMessage('');toast(count+'건의 근무를 등록했습니다.')}
       }}/>}
@@ -198,11 +233,9 @@ export function Schedule() {
           </div>
           {week ? <WeekRoster days={weekDays} shifts={visible} selected={selected} today={today} isNew={isNew}
             onSelect={(d,s)=>{
-              select(d)
-              if(s) edit(s)
-              requestAnimationFrame(()=>jumpTo(detail.current))
+              void select(d,s,true)
             }}
-          />:<><p className="roster-guide">날짜를 누르면 상세 일정이 열립니다. 유형이 없으면 시간이 표시됩니다.</p>
+          />:<><p className="roster-guide">날짜를 누르면 상세 일정을 볼 수 있어요. 유형이 없으면 시간을 표시해요.{monthly.some(s=>s.end<=s.start && !shiftName(s,presets)) && ' +1은 다음 날 퇴근이에요.'}</p>
           <div className="calendar">
             {['일', '월', '화', '수', '목', '금', '토'].map(day => <div key={day} className="weekday">{day}</div>)}
             {Array.from({ length: offset }, (_, index) => <div key={'blank-' + index} aria-hidden="true" />)}
@@ -213,14 +246,14 @@ export function Schedule() {
               const info = list.map(label).join(', ')
               return (
                 <button type="button" className="day" key={index} aria-pressed={index + 1 === date.getDate()}
-                  aria-label={(month + 1) + '월 ' + (index + 1) + '일' + info} title={info} aria-current={day === today ? 'date' : undefined}
-                  onClick={() => { select(next); requestAnimationFrame(()=>jumpTo(detail.current)) }}>
+                  aria-label={(month + 1) + '월 ' + (index + 1) + '일 ' + info} title={info} aria-current={day === today ? 'date' : undefined}
+                  onClick={() => void select(next,undefined,true)}>
                   <span className="day-number">{index + 1}</span>
                   {list.slice(0,3).map(s => {
                     const type=shiftName(s,presets)
                     return <span data-land={isNew(s.id)} className={'shift-tag tone-'+s.staffId%6+(type?' has-label':'')} key={s.id}>
                     <b>{names.get(s.staffId)}</b>
-                    <span>{type || <>{s.start}–{s.end}{s.end<=s.start?'⁺¹':''}</>}</span>
+                    {type ? <span>{type}</span> : <CalendarTime {...s}/>}
                     </span>
                   })}
                   {list.length>3 && <small>+{list.length-3}건</small>}
@@ -246,12 +279,12 @@ export function Schedule() {
                 <div><strong>{staff.find(person => person.id === shift.staffId)?.name}</strong>
                   <small>{shiftName(shift,presets) && shiftName(shift,presets)+' · '}{shift.start}–{shift.end<=shift.start?'익일 ':''}{shift.end} · 휴게 {shift.breakMinutes}분 · {money(shiftPay(shift))}</small><small className="check-note">{breakNotice(shift)}</small></div>
                 <div className="operation-actions">
-                  <button type="button" className="secondary" onClick={() => edit(shift)}>수정</button>
-                  {!isDemo && <button type="button" className="secondary" onClick={()=>{
+                  <button type="button" className="secondary" onClick={() => select(date,shift)}>수정</button>
+                  {!isDemo && <button type="button" className="secondary" onClick={()=>startTask(()=>{
                     setMessage('')
                     setPreview({rows:[],copy:shift,note:label(shift)+' · 복사할 날짜를 선택해 목록에 추가하세요.'})
                     window.scrollTo(0,0)
-                  }}>다른 날로 복사</button>}
+                  })}>다른 날로 복사</button>}
                   <button type="button" className="secondary destructive" onClick={() => remove(shift)}>삭제</button>
                 </div>
               </div>
@@ -266,14 +299,15 @@ export function Schedule() {
                   {staff.filter(s=>(!person||draft.id||s.id===person) && employmentOn(s,history,selected)==='ACTIVE').map(person => <option key={person.id} value={person.id}>{person.name} · {money(person.wage)}</option>)}
                 </select></label>
                 <small className="check-note">{breakNotice(draft)}</small><ShiftPresets kind="time" value={draft} apply={hours => setDraft({...draft, ...hours})}/>
-                <TimeSwitch {...modeTime}/>
                 <div className="operation-fields clock-fields">
-                  <Clocks key={draft.id} direct={modeTime.direct} times={draft} update={part=>setDraft(d=>({...d,...part}))}/>
+                  <Clocks key={draft.id} times={draft} update={part=>setDraft(d=>({...d,...part}))}/>
                 </div>
                 <Quantity value={draft.breakMinutes} change={v=>setDraft({...draft,breakMinutes:v})}/>
                 <div className="operation-actions">
-                  <button className="operation-primary" disabled={loading}>{draft.id ? '변경 내용 저장' : '근무 등록'}</button>
-                  {!!draft.id && <button type="button" className="secondary" onClick={() => setDraft(initial)}>취소</button>}
+                  {stale && <p role="alert">원본 근무가 변경되었거나 삭제됐어요. 초안을 닫고 최신 일정을 확인해 주세요.</p>}
+                  {message && dirty && <p role="status" className="roster-error">{message}</p>}
+                  <button className="operation-primary" disabled={loading||stale}>{draft.id ? '변경 내용 저장' : '근무 등록'}</button>
+                  {(!!draft.id || dirty) && <button type="button" className="secondary" onClick={() => startTask(()=>setMessage(''))}>취소</button>}
                 </div>
                 <small className="muted">퇴근 시각이 출근 시각보다 빠르거나 같으면 다음 날로 계산합니다.</small>
               </form>

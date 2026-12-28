@@ -1,13 +1,14 @@
 import {breakNotice} from '../checks'
 import { useFeedback } from '../Feedback'
 import { employmentOn, wageOn } from '../operations'
-import { Clocks, Quantity, TimeSwitch, useDirect } from '../InputOptions'
+import { Clocks, Quantity } from '../InputOptions'
 import { ShiftPresets } from './ShiftPresets'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, FileSpreadsheet, X } from 'lucide-react'
 import type { Preview } from './Planner'
 import { money, shiftLength, useOperations, type Shift } from '../operations'
 import { MonthDays } from './MonthDays'
+import { useOwnerDrafts, useScheduleGroup } from '../OwnerDrafts'
 
 type Row = Omit<Shift,'id'|'wage'> & {line?:number}
 function span(row: Row) {
@@ -23,11 +24,14 @@ function key(r:Row) {
 function problems(rows: Row[], saved: Shift[]) {
   const spans = rows.map(span)
   const savedKeys = new Set(saved.map(key))
+  const seen = new Set<string>()
+  let existing=0
   const duplicates = new Set<number>()
   rows.forEach((row,i)=>{
     const id=key(row)
-    if(savedKeys.has(id)) duplicates.add(i)
-    savedKeys.add(id)
+    if(savedKeys.has(id)) existing++
+    if(savedKeys.has(id) || seen.has(id)) duplicates.add(i)
+    seen.add(id)
   })
   const errors: string[] = rows.map(r => r.breakMinutes >= shiftLength(r.start,r.end) ? '휴게시간 확인' : '')
   rows.forEach((r,i) => {
@@ -46,21 +50,33 @@ function problems(rows: Row[], saved: Shift[]) {
         }
     }
   })
-  return {errors,duplicates}
+  return {errors,duplicates,existing}
 }
 
 export function BatchSchedule({ selected, close, preview, person }: {selected: string; preview:Preview; person:number; close: (date?:string, count?:number)=>void}) {
   const { ask } = useFeedback()
   const { staff, shifts, history, mutate, loading } = useOperations()
-  const mode = useDirect('time')
-  const [times,setTimes] = useState({start: preview.copy?.start ?? '18:00', end: preview.copy?.end ?? '23:00',
-    breakMinutes: String(preview.copy?.breakMinutes ?? 0)})
-  const [dates,setDates] = useState<string[]>([])
+  const {items}=useOwnerDrafts()
+  const initial={start:preview.copy?.start??'18:00',end:preview.copy?.end??'23:00',breakMinutes:String(preview.copy?.breakMinutes??0)}
+  const saved=items.scheduleGroup as {times:typeof initial;dates:string[];manual:boolean;worker:number}|undefined
+  const defaultWorker=preview.copy?.staffId || person || staff[0]?.id
+  const [worker,setWorker]=useState(saved?.worker??defaultWorker)
+  const [times,setTimes] = useState(saved?.times??initial)
+  const [dates,setDates] = useState<string[]>(saved?.dates??[])
   const [rows,setRows] = useState<Row[]>(preview.rows)
   const [message,setMessage] = useState('')
   const [fileStatus,setFileStatus] = useState('')
   const [busy,setBusy] = useState(false)
-  const {errors,duplicates} = problems(rows,shifts)
+  const {errors,duplicates,existing} = problems(rows,shifts)
+  const [manual,setManual]=useState(saved?.manual??!preview.excel)
+  const dirty=!!(dates.length||rows.length||worker!==defaultWorker||JSON.stringify(times)!==JSON.stringify(initial))
+  useScheduleGroup(dirty?{mode:'batch',date:selected,preview:{...preview,rows},worker,times,dates,manual}:undefined)
+  const fileInput=useRef<HTMLInputElement>(null)
+  useEffect(()=>{
+    if(!preview.excel)return
+    fileInput.current?.focus({preventScroll:true})
+    fileInput.current?.scrollIntoView({block:'center'})
+  },[preview.excel])
   const estimate = rows.reduce((total,r,i)=>{
     const employee = staff.find(s=>s.id===r.staffId)
     if (!employee || employmentOn(employee,history,r.date)!=='ACTIVE') {
@@ -76,7 +92,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
     setRows([...rows,...next])
     setMessage('')
     if (manual) setDates([])
-    setFileStatus(manual ? '' : next.length+'건을 목록에 추가했습니다. 목록을 확인한 뒤 ‘근무표에 등록’을 눌러 주세요.')
+    setFileStatus(manual ? '' : next.length+'건을 불러왔어요. 아래 목록을 확인해 주세요.')
   }
   function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -110,28 +126,31 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
     else close(rows.map(r=>r.date).sort()[0],rows.length)
   }
   return <section className="panel batch">
-    <div className="line"><h3>{preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜 등록 · 엑셀'}</h3>
-      <button className="secondary" disabled={locked} onClick={async ()=>{if((!rows.length && !dates.length) || await ask({
-          title:'작성을 그만둘까요?',detail:'목록 '+rows.length+'건과 선택한 날짜 '+dates.length+'일이 저장되지 않습니다.',action:'저장 없이 닫기',danger:true
+    <div className="line"><h3>{preview.excel ? '엑셀로 근무 등록' : preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜 등록 · 엑셀'}</h3>
+      <button className="secondary" disabled={locked} onClick={async ()=>{if(!dirty || await ask({
+          title:'작성을 그만둘까요?',detail:'입력한 시간과 목록 '+rows.length+'건, 선택한 날짜 '+dates.length+'일이 삭제돼요.',action:'저장 없이 닫기',danger:true
         })) close()}}>닫기</button>
     </div>
     {preview.note && <p className="roster-status">{preview.note}</p>}
     <div className="excel-tools">
       <button className="secondary" disabled={locked} onClick={()=>excel()}><Download size={16}/> 엑셀 양식 받기</button>
-      <label><FileSpreadsheet size={17}/> 엑셀 불러오기<input type="file" accept=".xlsx" disabled={locked} onChange={e=>{
+      <label><FileSpreadsheet size={17}/> 엑셀 불러오기<input ref={fileInput} type="file" accept=".xlsx" disabled={locked} onChange={e=>{
         const file=e.target.files?.[0];e.target.value='';if(file) void excel(file)
       }}/></label>
       <small>첫 시트 · 직원명 / 근무일 / 출근 / 퇴근 / 휴게시간(분) · .xlsx 최대 2MB</small>
       {fileStatus && <div className="file-status" role="status">{fileStatus}</div>}
     </div>
-    <div className="batch-layout">
-      <form className="operation-form" onSubmit={add}>
-        <label>직원<select name="person" defaultValue={preview.copy?.staffId || person || staff[0]?.id} required>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <MonthDays dates={dates} onChange={setDates} initial={selected}/>
+    {preview.excel && <button className="secondary manual-toggle" aria-expanded={manual} onClick={()=>setManual(!manual)}>
+      {manual?'직접 입력 접기':'직접 입력으로 일정 추가'}</button>}
+    <div className={manual?'batch-layout':'batch-layout excel-only'}>
+      <form className="operation-form" hidden={!manual} onSubmit={add}>
+        <label>직원<select name="person" value={staff.some(s=>s.id===worker)?worker:''} onChange={e=>setWorker(+e.target.value)} required>
+          {!staff.some(s=>s.id===worker)&&<option value="">직원을 다시 선택하세요</option>}
+          {staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <MonthDays dates={dates} onChange={setDates} initial={dates[0]??selected} protectSelection/>
         <ShiftPresets kind="time" value={times} apply={setTimes}/>
-        <TimeSwitch {...mode}/>
         <div className="operation-fields clock-fields">
-          <Clocks direct={mode.direct} times={times} update={part=>setTimes({...times,...part})} named/>
+          <Clocks times={times} update={part=>setTimes({...times,...part})} named/>
         </div>
         <Quantity name="break" value={times.breakMinutes} change={breakMinutes=>setTimes({...times,breakMinutes})}/>
         <small className="check-note">{breakNotice(times)}</small>
@@ -142,11 +161,14 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
         <h3>등록 전 확인 · {rows.length}건</h3>
         <p className="review-cost">{invalid?'오류 제외 ':''}추가 예상 기본급 <strong>{money(estimate)}</strong></p>
         <p className="muted">아직 저장되지 않았습니다. 제외할 근무는 ×로 빼고 한 번에 등록하세요. 최대 300건</p>
-        {duplicates.size>0 && <button className="secondary" type="button" disabled={locked} onClick={()=>{
+        {duplicates.size>0 && <div className="duplicate-note">
+          <p>{[existing && '이미 등록 '+existing+'건',duplicates.size>existing && '목록 내 반복 '+(duplicates.size-existing)+'건'].filter(Boolean).join(' · ')}</p>
+          <small>직원·날짜·출퇴근·휴게가 모두 같은 항목만 제외해요. 저장된 일정은 유지돼요.</small>
+          <button className="secondary" type="button" disabled={locked} onClick={()=>{
           setRows(rows.filter((_,i)=>!duplicates.has(i)))
           setFileStatus('동일한 일정 '+duplicates.size+'건을 작성 목록에서 제외했습니다. 저장된 근무는 유지됩니다.')
           setMessage('')
-        }}>동일한 일정 {duplicates.size}건 제외</button>}
+        }}>중복 {duplicates.size}건 제외하기 · {rows.length-duplicates.size}건 남음</button></div>}
         <div className="batch-items">
           {!rows.length && <p className="empty">아직 목록에 추가한 근무가 없습니다.</p>}
           {rows.some(r=>breakNotice(r)) && <p className="check-note">휴게시간 확인 · {rows.filter(r=>breakNotice(r)).length}건 (휴게 자동 차감 없음)</p>}

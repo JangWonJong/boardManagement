@@ -1,15 +1,17 @@
-import {CalendarClock,ChevronRight} from 'lucide-react'
 import { duration } from './pages/PayStatement'
+import { approvalTime, useBeforeEnd } from './changeTiming'
+import { Clocks, Reason } from './InputOptions'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useFeedback } from './Feedback'
-import { FormTimes, Reason } from './InputOptions'
-import { useEffect, useState, type FormEvent } from 'react'
-import { api, money, type PaidShift } from './operations'
+import { ArrowRight, Clock3 } from 'lucide-react'
+import { PersonalSchedule } from './PersonalSchedule'
+import { api, money, paidMinutes, storeToday, shiftName, type PaidShift, type ShiftPreset } from './operations'
 
 const statuses = { PENDING: '승인 대기', APPROVED: '승인', REJECTED: '반려', CANCELLED: '취소' }
-type Change = {
+export type Change = {
   id: number; shiftId: number; requestedBy: string; status: keyof typeof statuses
   requestedStart: string; requestedEnd: string; reason: string; decisionNote?: string
-  baseStart: string; baseEnd: string; deltaPay: number
+  baseApprovalId?: number | null; baseStart: string; baseEnd: string; deltaPay: number
   original:number; proposed:number; deltaMinutes:number; wage:number; breakMinutes:number
 }
 
@@ -17,113 +19,215 @@ function interval(start: string, end: string) {
   return start.slice(11, 16) + ' – ' + (start.slice(0,10) === end.slice(0,10) ? '' : '익일 ') + end.slice(11,16)
 }
 
-function Comparison({change:c}:{change:Change}) {
-  const before = Math.round(c.original*c.wage/60)
-  const sign = c.deltaMinutes>0 ? '+' : c.deltaMinutes<0 ? '−' : ''
-  return <div className="change-compare">
-    <table>
-      <thead><tr><th>구분</th><th>기존</th><th>변경 요청</th></tr></thead>
-      <tbody>
-        <tr><th>출근</th><td>{c.baseStart.slice(11,16)}</td><td>{c.requestedStart.slice(11,16)}</td></tr>
-        <tr><th>퇴근</th><td>{interval(c.baseStart,c.baseEnd).split(' – ')[1]}</td><td>{interval(c.requestedStart,c.requestedEnd).split(' – ')[1]}</td></tr>
-        <tr><th>근무시간</th><td>{duration(c.original)}</td><td>{duration(c.proposed)}</td></tr>
-        <tr><th>기본급</th><td>{money(before)}</td><td>{money(before+c.deltaPay)}</td></tr>
-      </tbody>
-    </table>
-    <small>시급 {money(c.wage)} · 휴게 {c.breakMinutes}분 제외</small>
-    <strong>{c.deltaMinutes===0 ? '근무시간과 기본급 동일' :
-      (c.deltaMinutes>0?'연장 ':'단축 ')+sign+duration(Math.abs(c.deltaMinutes))+' · 기본급 '+(c.deltaPay>0?'+':'')+money(c.deltaPay)}</strong>
-  </div>
+function shiftInterval(date:string, start:string, end:string) {
+  const finish=new Date(date+'T00:00:00Z')
+  if (end<=start) finish.setUTCDate(finish.getUTCDate()+1)
+  return {start:date+'T'+start, end:finish.toISOString().slice(0,10)+'T'+end}
 }
 
-export function WorkChanges({ entries, refresh, closed }: {closed?:boolean;entries?: PaidShift[]; refresh: () => void}) {
-  const { ask,toast } = useFeedback()
-  const employee = entries !== undefined
-  const path = employee ? '/me/work-changes' : '/work-changes'
-  const [loaded,setLoaded]=useState(false)
+type Draft = {start:string; end:string; reason:string}
+
+function ChangeForm({shift, busy, send, draft, edit}:{
+  shift:PaidShift; busy:boolean; send:(data:object)=>void
+  draft?:Draft; edit:(draft:Draft)=>void
+}) {
+  const times=draft ?? {start:shift.start,end:shift.end,reason:''}
+  const base=shiftInterval(shift.date,shift.start,shift.end)
+  const target=shiftInterval(shift.date,times.start,times.end)
+  const upcoming=useBeforeEnd(target.end)
+  const original=paidMinutes(shift)
+  const proposed=paidMinutes({...times,breakMinutes:shift.breakMinutes})
+  const delta=proposed-original
+  const amount=Math.round(proposed*shift.wage/60)-Math.round(original*shift.wage/60)
+  const warning = !times.start || !times.end ? '출퇴근 시간을 24시간 형식으로 입력해 주세요.'
+    : times.start===times.end ? '출근과 퇴근은 서로 다른 시각으로 입력해 주세요.'
+    : proposed<=0 ? '근무시간이 휴게시간 '+shift.breakMinutes+'분보다 길어야 해요.'
+    : target.start===base.start && target.end===base.end ? '변경할 출근 또는 퇴근 시간을 선택해 주세요.'
+    : (target.start<base.start && target.end<base.end) || (target.start>base.start && target.end>base.end)
+      ? '기존 근무를 연장하거나 단축할 수 있어요. 시간대 이동은 사장님에게 문의해 주세요.' : ''
+
+  function submit(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy || warning) return
+    const reason=times.reason.trim()
+    if (reason) send({shiftId:shift.id, baseApprovalId:shift.approvalId,
+      requestedStart:target.start, requestedEnd:target.end, reason})
+  }
+  return <form onSubmit={submit}>
+    <div className="operation-fields clock-fields">
+      <Clocks times={times} update={part=>edit({...times,...part})} actual/>
+    </div>
+    <div className="request-impact" role="status">
+      {warning || <>
+        <strong>{delta>0?'연장':'단축'} {duration(Math.abs(delta))} · 기본급 {amount>0?'+':''}{money(amount)}</strong>
+        <small>실근무 {duration(original)} → {duration(proposed)} · {shift.breakMinutes?'휴게 '+shift.breakMinutes+'분 제외':'휴게 없음'}</small>
+        {upcoming && <small>지금 신청하면 {approvalTime(target.end)}부터 사장님이 승인할 수 있어요.</small>}
+      </>}
+    </div>
+    <Reason reason={times.reason} setReason={reason=>edit({...times,reason})}/>
+    <button className="request-submit" type="submit" disabled={busy || !!warning}>{busy?'신청 중…':upcoming && !warning?'미리 신청하기':'변경 신청'}</button>
+  </form>
+}
+
+function PendingNotice({end}: {end:string}) {
+  const waiting = useBeforeEnd(end)
+  return <p>{waiting && approvalTime(end)+'부터 승인 가능 · '}사장님 승인 후 급여에 반영돼요.</p>
+}
+
+export function EmployeeShifts({ month, presets, entries, refresh, closed, onPending }: {
+  onPending:(info:{count:number;open:()=>void})=>void
+  month:string; presets?:ShiftPreset[]; closed:boolean; entries:PaidShift[]; refresh:()=>void
+}) {
+  const path = '/me/work-changes'
   const [rows, setRows] = useState<Change[]>([])
-  const [version, setVersion] = useState(0)
+  const {ask}=useFeedback()
+  const history=useRef<HTMLDetailsElement>(null)
+  const [filter,setFilter]=useState<Change['status']|'ALL'>('ALL')
+  const [retry,setRetry]=useState(0)
+  const filtered=rows.filter(c=>filter==='ALL'||c.status===filter)
+  const showRequest=useCallback((id:number)=>{
+    setFilter('PENDING')
+    if(history.current)history.current.open=true
+    requestAnimationFrame(()=>{
+      const article=document.getElementById('change-'+id)
+      article?.focus({preventScroll:true})
+      article?.scrollIntoView({block:'center'})
+    })
+  },[])
+  const [notice, setNotice] = useState('')
+  const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [id, setId] = useState(0)
-  const available = entries?.filter(s => !rows.some(c => c.shiftId === s.id && c.status === 'PENDING'))
-  const selected = available?.find(s => s.id === id)
-  const overnight = selected && selected.end <= selected.start
+  const [date,setDate] = useState<string>()
+  // Keep unfinished edits separate while browsing shifts within the current month.
+  const [drafts,setDrafts] = useState<Record<number,Draft>>({})
+  const pending = new Map(rows.filter(c=>c.status==='PENDING').map(c=>[c.shiftId,c.id]))
+  const available = entries.filter(s => !pending.has(s.id))
+  useEffect(()=>{
+    const mine=rows.filter(c=>c.status==='PENDING' && c.baseStart.startsWith(month))
+    onPending({count:mine.length,open:()=>{if(mine.length)showRequest(mine[0].id)}})
+  },[rows,month,onPending,showRequest])
+  const selected = loaded && !closed ? available.find(s => s.id === id) : undefined
   useEffect(() => {
     let active = true
-    api<Change[]>(path + (employee ? '' : '?status=PENDING'))
-      .then(result => { if (active) {setRows(result);setLoaded(true)} })
+    api<Change[]>(path)
+      .then(result => { if (active) { setRows(result); setLoaded(true);setError('') } })
       .catch(() => { if (active) setError('요청을 불러올 수 없습니다.') })
     return () => { active = false }
-  }, [path, employee, version])
+  }, [path,retry])
+
+  function choose(day:string|undefined, shift?:PaidShift) {
+    if (busy) return
+    setDate(day)
+    setId(shift?.id ?? 0)
+    setNotice('')
+    if (loaded) setError('')
+  }
+
+  function action(shift:PaidShift) {
+    if (closed || !loaded) return null
+    const request = pending.get(shift.id)
+    const target = request ? 'change-'+request : 'shift-request'
+    const label = request ? '승인 대기 내역 보기' : '근무 변경 신청'
+    function open() {
+      choose(shift.date,shift)
+      if(request)return showRequest(request)
+      // Scroll after the form mounts, without opening the mobile keyboard.
+      requestAnimationFrame(()=>{
+        const panel = document.getElementById(target)
+        panel?.focus({preventScroll:true})
+        panel?.scrollIntoView({block:'start'})
+      })
+    }
+    return <button type="button" className="shift-change-link" disabled={busy}
+      aria-label={shift.date.slice(5)+' '+shift.start+' '+label} aria-controls={target} onClick={open}>
+      {request ? <><Clock3 size={15}/>승인 대기</> : '변경 신청'}<ArrowRight size={15}/>
+    </button>
+  }
 
   function reload() {
     setError('')
-    setId(0)
-    setVersion(v => v + 1)
-    refresh()
+    if(!loaded || Object.keys(drafts).length) setRetry(n=>n+1)
+    else refresh()
   }
 
   async function save(suffix: string, data?: object) {
     if (busy) return
     setBusy(true)
+    setError('')
+    setNotice('')
     try {
-      await api(path + suffix, 'POST', data)
-      toast(suffix.endsWith('/approve') ? '근무 변경을 승인했습니다.' : suffix.endsWith('/reject') ? '근무 변경을 반려했습니다.' :
-        suffix.endsWith('/cancel') ? '신청을 취소했습니다.' : '근무 변경을 신청했습니다.')
-      reload()
+      const saved = await api<Change>(path + suffix, 'POST', data)
+      // A pending or cancelled request leaves the pay statement unchanged.
+      setRows(items => [saved, ...items.filter(c => c.id !== saved.id)])
+      setFilter('ALL')
+      if(history.current)history.current.open=true
+      setDrafts(previous=>{
+        const next={...previous}
+        delete next[saved.shiftId]
+        return next
+      })
+      setId(0)
+      setNotice(suffix.endsWith('/cancel') ? '신청을 취소했어요.' : '근무 변경을 신청했어요.')
     } catch (e) {
       setError(e instanceof Error ? e.message : '저장에 실패했습니다.')
     } finally { setBusy(false) }
   }
 
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!selected) return
-    const f = new FormData(e.currentTarget)
-    const end = new Date(selected.date + 'T00:00:00Z')
-    if (f.has('next')) end.setUTCDate(end.getUTCDate() + 1)
-    void save('', {
-      shiftId: selected.id, baseApprovalId: selected.approvalId,
-      requestedStart: selected.date + 'T' + f.get('start'),
-      requestedEnd: end.toISOString().slice(0,10) + 'T' + f.get('end'), reason: f.get('reason')
-    })
-  }
-
-  const content = <div className="changes">
-    <div className="line"><strong>{employee ? '근무시간 변경 신청' : '근무 변경 승인 대기 · '+rows.length+'건'}</strong>
+  const today=storeToday()
+  const todays=entries.filter(s=>s.date===today).sort((a,b)=>a.start.localeCompare(b.start))
+  return <>
+    {todays.length>0 && <div className="my-today">
+      {todays.map(s=><div key={s.id}>
+        <div><span>{['오늘 근무',shiftName(s,presets ?? [])].filter(Boolean).join(' · ')}</span>
+          <strong>{s.start} – {s.end<=s.start?'익일 ':''}{s.end}</strong>
+          <small>휴게 {s.breakMinutes}분</small></div>
+        {action(s)}
+      </div>)}
+    </div>}
+    <PersonalSchedule month={month} entries={entries} presets={presets} date={date} closed={closed}
+      action={action} onDay={(day,shifts)=>choose(day,shifts.length===1 ? shifts[0] : undefined)}/>
+    <div className="changes" id="shift-request" tabIndex={-1} role="region" aria-labelledby="request-title">
+    <div className="line"><strong id="request-title">근무시간 변경 신청</strong>
       <button disabled={busy} onClick={reload}>새로고침</button></div>
     {closed && <p>정산이 확정된 달은 변경 신청이 제한됩니다.</p>}
-    {employee && !closed && <select disabled={!available?.length} aria-label="변경할 근무" value={selected?.id ?? 0} onChange={e => setId(Number(e.target.value))}>
-      <option value="0">{available?.length ? '변경할 근무를 선택하세요' : '변경 가능한 근무가 없습니다'}</option>
+    {!closed && loaded && <select disabled={busy || !available.length} aria-label="변경할 근무" value={selected?.id ?? 0} onChange={e => {
+      const shift=available.find(s=>s.id===Number(e.target.value))
+      choose(shift?.date ?? date,shift)
+    }}>
+      <option value="0">{available.length ? '변경할 근무 선택' : entries.length ? '모든 근무 승인 대기 중' : '이달 등록된 근무 없음'}</option>
       {available?.map(s => <option key={s.id} value={s.id}>{Number(s.date.slice(5,7))}월 {Number(s.date.slice(-2))}일 · {s.start} ~ {s.end<=s.start?'익일 ':''}{s.end}</option>)}
     </select>}
-    {!closed && selected && <form key={selected.id} onSubmit={submit}>
-      <FormTimes start={selected.start} end={selected.end} actual/>
-      <label><input type="checkbox" name="next" defaultChecked={overnight} /> 익일 퇴근</label>
-      <Reason/>
-      <button disabled={busy}>변경 신청</button>
-    </form>}
-    {error && <p role="alert">{error}</p>}
-    {employee && !!rows.length && <h3>전체 신청 내역 · {rows.length}건</h3>}
-    {rows.map(c => <article key={c.id}>
-      <div className="line"><b>{employee ? '' : c.requestedBy + ' · '}{c.requestedStart.slice(0,10)}</b>{statuses[c.status]}</div>
-      {!employee && Number.isFinite(c.original) ? <Comparison change={c}/> :
-        <div>{interval(c.baseStart,c.baseEnd)} → {interval(c.requestedStart,c.requestedEnd)} ({c.deltaPay > 0 ? '+' : ''}{money(c.deltaPay)})</div>}
+    {selected && <ChangeForm key={selected.id} shift={selected} busy={busy} send={data=>void save('',data)}
+      draft={drafts[selected.id]} edit={draft=>setDrafts(items=>({...items,[selected.id]:draft}))}/>}
+    {error && <p role="alert">{error} <button type="button" disabled={busy} onClick={()=>setRetry(n=>n+1)}>내역 다시 조회</button></p>}
+    {notice && <p role="status" className="change-notice">{notice}</p>}
+    {!!rows.length && <details className="request-history" ref={history} open>
+    <summary>전체 신청 내역 · {rows.length}건</summary>
+    <div className="history-filters" role="group" aria-label="신청 상태별 보기">
+      {(['ALL','PENDING','APPROVED','REJECTED','CANCELLED'] as const).map(status=>
+        <button type="button" key={status} aria-pressed={filter===status} onClick={()=>setFilter(status)}>
+          {status==='ALL'?'전체':statuses[status]} {status==='ALL'?rows.length:rows.filter(c=>c.status===status).length}
+        </button>)}
+    </div>
+    {!filtered.length && <p role="status">이 상태의 신청이 없어요.</p>}
+    {filtered.map(c => <article key={c.id} id={'change-'+c.id} tabIndex={-1}>
+      <div className="line"><b>{c.requestedStart.slice(0,10)}</b>{statuses[c.status]}</div>
+      <div>{interval(c.baseStart,c.baseEnd)} → {interval(c.requestedStart,c.requestedEnd)}</div>
+      <div className="change-pay">{c.status==='CANCELLED' || c.status==='REJECTED'
+        ? '급여 반영 없음'
+        : (c.status==='PENDING'?'승인 시 기본급 ':'승인 당시 기본급 차액 ')+(c.deltaPay>0?'+':'')+money(c.deltaPay)}</div>
       <p>신청 사유 · {c.reason}</p>{c.decisionNote && <p>반려 사유 · {c.decisionNote}</p>}
-      {c.status === 'PENDING' && (employee ?
-        <button disabled={busy} onClick={() => save('/'+c.id+'/cancel')}>신청 취소</button> :
-        <div className="line">
-          <button disabled={busy} onClick={async () => {
-            const note = await ask({title:'근무 변경 반려',detail:c.requestedBy+' · '+c.requestedStart.slice(0,10),action:'반려하기',reason:true,danger:true})
-            if (note) void save('/'+c.id+'/reject',{note})
-          }}>반려</button>
-          <button disabled={busy} onClick={() => save('/'+c.id+'/approve')}>승인</button>
-        </div>)}
+      {c.status === 'PENDING' && <>
+        <PendingNotice end={c.requestedEnd}/>
+        <button disabled={busy} onClick={async()=>{
+          if(await ask({title:'근무 변경 신청을 취소할까요?',detail:c.baseStart.slice(0,10)+' · '+interval(c.requestedStart,c.requestedEnd)+'\n신청만 취소되고 기존 근무시간과 급여는 유지돼요.',
+            action:'신청 취소',cancel:'신청 유지',danger:true}))void save('/'+c.id+'/cancel')
+        }}>신청 취소</button>
+      </>}
     </article>)}
-  </div>
-  return employee ? content : <details className="inbox">
-    <summary className="task"><CalendarClock/>근무 변경 요청<b>{error?'확인 필요':loaded?rows.length+'건':'조회 중'}</b><ChevronRight/></summary>
-    {content}
-  </details>
+    </details>}
+    </div>
+  </>
 }

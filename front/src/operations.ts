@@ -78,9 +78,26 @@ function demoRecords(path: string, method: string) {
   })
 }
 
+// A lost response after a write does not mean the server rolled it back.
+async function request(path:string,options:RequestInit) {
+  const read=options.method==='GET'
+  for(let attempt=0;;attempt++){
+    const timer=new AbortController()
+    const timeout=setTimeout(()=>timer.abort(),30000)
+    try{
+      const response=await fetch('/api/v1'+path,{...options,signal:timer.signal})
+      if(!read || attempt || ![502,503,504].includes(response.status))return response
+    }catch{
+      if(!read)throw new Error('저장 결과를 확인하지 못했어요. 연결 후 최신 내역을 확인하고 필요하면 다시 저장해 주세요.')
+      if(attempt)throw new Error('서버에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.')
+    }finally{clearTimeout(timeout)}
+    await new Promise(resolve=>setTimeout(resolve,600))
+  }
+}
+
 export async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
   if (isDemo) return demoRecords(path, method) as T
-  const response = await fetch('/api/v1' + path, {
+  const response = await request(path, {
     method,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': csrf },
     body: body ? JSON.stringify(body) : undefined,

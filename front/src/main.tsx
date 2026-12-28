@@ -1,6 +1,6 @@
 import { MessageSquarePlus, Settings, CircleUserRound, BarChart3, CalendarDays, Coins, House, Users } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
-import { useLocation, BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { useLocation, createBrowserRouter, createRoutesFromElements, Navigate, NavLink, Outlet, Route, RouterProvider } from 'react-router-dom'
 import { CafeDie } from './CafeDie'
 import { Home } from './pages/Home'
 import { Schedule } from './pages/Schedule'
@@ -18,6 +18,10 @@ import {Preferences} from './pages/Preferences'
 import { Access } from './Access'
 import './finish.css'
 import { Suggestions } from './pages/Suggestions'
+import { ThemeButton, ThemeProvider } from './Theme'
+import './theme.css'
+import './ux.css'
+import { useMobileInput } from './useMobileInput'
 
 const primaryTabs = [
   { path: '/', label: '홈', title: '홈', Icon: House, Page: Home },
@@ -63,6 +67,7 @@ function ManagerLayout() {
           <h1>보드게임 카페 매니저</h1>
         </div>
         {isDemo && <span className="pill">체험용</span>}
+      <ThemeButton/>
       <NavLink className="gear" to="/settings" aria-label="설정"><Settings size={22}/></NavLink></header>
       <div className="workspace">
         <main className="workspace-content" id="main-content">{operations.connectionError && (
@@ -80,18 +85,24 @@ function ManagerLayout() {
             <Icon size={21} aria-hidden="true" /><span className="mobile-label">{label}</span><span className="desktop-label">{title}</span>
           </NavLink>
         ))}
+      <ThemeButton/>
       <NavLink className="owner-link" to="/settings"><CircleUserRound/>사장님</NavLink></nav>
     </div>
   )
 }
 
-createRoot(document.getElementById('root')!).render(
-  <BrowserRouter basename={import.meta.env.BASE_URL}>
-    <FeedbackProvider><Access><Routes>
-      <Route element={<ManagerLayout />}>
-        {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
-        <Route path="*" element={<Navigate replace to="/" />} />
-      </Route>
-    </Routes></Access></FeedbackProvider>
-  </BrowserRouter>,
-)
+function Application(){
+  useMobileInput()
+  return <FeedbackProvider><Access><Outlet/></Access></FeedbackProvider>
+}
+
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<Application/>}>
+    <Route element={<ManagerLayout />}>
+      {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
+      <Route path="*" element={<Navigate replace to="/" />} />
+    </Route>
+  </Route>
+), {basename:import.meta.env.BASE_URL})
+
+createRoot(document.getElementById('root')!).render(<ThemeProvider><RouterProvider router={router}/></ThemeProvider>)

@@ -21,7 +21,8 @@ class WorkChangeErrors {
             case "PY409" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "급여가 확정된 달입니다. 사장님이 급여 관리에서 확정을 해제한 뒤 수정할 수 있습니다.");
             case "WC409" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "변경 신청 상태나 근무 기준을 다시 확인해 주세요.");
             case "WC410" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "다른 근무와 시간이 겹칩니다.");
-            case "23514", "WC400" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(400), "같은 근무일의 종료된 연장·단축 시간과 휴게시간을 확인해 주세요.");
+            case "WC411" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(409), "변경한 퇴근 시각부터 승인할 수 있어요.");
+            case "23514", "WC400" -> ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(400), "같은 근무일의 연장·단축 시간과 휴게시간을 확인해 주세요.");
             default -> throw error;
         };
     }

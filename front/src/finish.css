@@ -147,7 +147,7 @@ body {background:var(--paper) var(--grain)}
 /* Gloss stays on actions, not the calendar cells or data rows. */
 :is(.app,.personal,.access-card,.app-confirm) :is(
   button.secondary,button.operation-primary,button.pay-action,.paper-tools>a,.sub-tools>button,
-  .personal-month button,.account-bar button,.password-settings button,.changes button,
+  .personal-month button,.account-bar button,.password-settings button,.changes>.line button,.changes article button,.changes button.request-submit,
   .confirm-actions button,.show-shifts,.access-card button,.excel-tools label
 ) {
   --surface:linear-gradient(165deg,#ffffffdc 0%,#f8fbf6aa 43%,#e2eade99 100%);
@@ -159,7 +159,7 @@ body {background:var(--paper) var(--grain)}
 }
 :is(.app,.personal,.access-card,.app-confirm) :is(
   button.operation-primary,button.secondary[aria-expanded=true],button.secondary[aria-pressed=true],
-  .access-card button,.password-settings form button,.changes form button,
+  .access-card button,.password-settings form button,.changes button.request-submit,
   .confirm-actions button[type=submit],.excel-tools label
 ) {
   --surface:linear-gradient(172deg,#477762 0%,#1d543f 45%,#123f30 100%);

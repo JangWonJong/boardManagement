@@ -1,0 +1,64 @@
+.app .operation-form .clock-fields,.personal .changes .clock-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.shift-clock { min-width:0; font-variant-numeric:tabular-nums }
+.shift-clock label,.personal .changes .shift-clock label,.operation-form .shift-clock label {
+  display:flex; align-items:center; gap:4px; margin:0 0 6px; font-size:13px; color:#43574c; font-weight:600
+}
+.shift-clock label small { color:var(--rust); font-size:11px }
+.shift-clock>div { display:flex; align-items:center; border:1px solid #cfd8ce; border-radius:13px; background:#fffefa }
+.shift-clock[data-active=true]>div { border-color:#628f77; background:#edf6ef; box-shadow:0 0 0 2px #38755410 }
+.shift-clock[data-active=true] label { color:var(--pine) }
+:is(.app,.personal,.preset-editor) .shift-clock>div input[type=text] {
+  min-width:0; width:100%; border:0; background:none; margin:0; color:var(--pine);
+  padding:10px 0 10px 10px; font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; border-radius:11px
+}
+:is(.app,.personal,.preset-editor) .shift-clock>div button,:is(.app,.personal,.preset-editor) .shift-options button {
+  background:none; border:none; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+  color:var(--pine); display:flex; align-items:center; justify-content:center; cursor:pointer;
+  border-radius:10px; padding:0; margin:0; font-family:inherit; font-size:13px; font-weight:600;
+  width:auto; line-height:1.3; min-height:36px
+}
+:is(.app,.personal,.preset-editor) .shift-clock>div button { width:38px; flex:none; height:42px }
+.shift-options {
+  grid-column:1/-1; min-width:0; padding:10px; background:#e7ece369;
+  border:1px solid #4057381a; border-radius:15px; max-width:560px; font-variant-numeric:tabular-nums
+}
+.planner-times .shift-options {order:1}
+.shift-tools-head {display:flex;align-items:center; justify-content:space-between; gap:6px;flex-wrap:wrap;margin:-6px 0 3px}
+.shift-tools-head strong {color:#374f42;font-size:13px}
+:is(.app,.personal,.preset-editor) .shift-tools-head button {font-size:12px; gap:3px}
+.shift-tools-head [aria-expanded=true] svg { transform:rotate(180deg) }
+.clock-choices {display:grid; grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+:is(.app,.personal,.preset-editor) .shift-options .clock-choices button {background:#fffefa;border:1px solid #234c361c}
+:is(.app,.personal,.preset-editor) .shift-options .clock-choices button[aria-pressed=true] {background:#175540;color:white;border-color:#175540}
+.clock-adjust {border-top:1px solid #234c3620; margin-top:9px; padding-top:9px}
+:is(.app,.personal,.preset-editor) .shift-options .clock-adjust button {background:#dfece3;border-color:transparent}
+:is(.app,.personal,.preset-editor) .shift-options .clock-choices button:hover {border-color:#568c6d}
+.shift-wheels {display:grid; grid-template-columns:1fr 1fr; position:relative; margin-top:8px; background:#fffefa;border-radius:10px}
+.shift-wheels:before {content:''; position:absolute; inset:33.333% 5px; pointer-events:none; background:#dfede1; border-radius:9px}
+.shift-wheels:after {content:':';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#244630;font-weight:700}
+.shift-wheel {position:relative; height:132px; padding-block:44px; overflow-y:auto; scroll-snap-type:y mandatory; overscroll-behavior-y:contain; scrollbar-width:none; user-select:none}
+.shift-wheel::-webkit-scrollbar {display:none}
+:is(.app,.personal,.preset-editor) .shift-options .shift-wheel button {scroll-snap-align:center;width:100%;height:44px;font-size:16px;font-weight:500;gap:3px;color:#65746a}
+:is(.app,.personal,.preset-editor) .shift-options .shift-wheel button.current {font-size:19px;color:var(--pine);font-weight:750}
+.shift-wheel small {font-size:12px}
+.personal .changes .clock-fields {margin-top:14px}
+.personal .changes .entry-chips button {width:auto; margin:0; padding:7px 10px; background:#fffefa; color:var(--pine); border:1px solid #d4dfd3; box-shadow:none; font-size:13px}
+.personal .changes .entry-chips button[aria-pressed=true] {background:#dcefe0; border-color:#608b72}
+@media (max-width:480px) {
+  .shift-options {padding:8px}
+  :is(.app,.personal,.preset-editor) .shift-options .clock-choices button {min-height:40px}
+}
+@media(max-width:355px) {
+  :is(.app,.personal,.preset-editor) .shift-clock>div input[type=text] {font-size:17px;padding-left:6px}
+  :is(.app,.personal,.preset-editor) .shift-clock>div button {width:30px}
+}
+.personal .changes .request-impact {margin:12px 0;padding:12px;background:#edf3e9;color:#294d3f;border-radius:12px;font-size:13px;line-height:1.6;word-break:keep-all}
+.request-impact strong,.request-impact small {display:block}
+.request-impact strong {font-size:15px;color:var(--pine)}
+.request-impact small {font-size:12px}
+.personal .changes .change-notice {margin:12px 0;padding:10px 12px;background:#e5f1e5;color:var(--pine);border-radius:10px;font-weight:650}
+.personal .changes article p {color:#455c50;line-height:1.55;word-break:keep-all}
+.personal .changes p[role=alert] {color:#99371c}
+.changes .request-submit {min-height:44px}
+.personal .changes .entry-chips {gap:5px}
+.personal .changes .entry-chips button {min-height:36px}

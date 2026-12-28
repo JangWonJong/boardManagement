@@ -1,0 +1,303 @@
+/* The chosen palette applies to body portals as well as routed pages. */
+:root {
+  --base-color:#21533f; --holiday-color:#d69943;
+  --card:#fffdf6; --soft:#e9efe1; --quiet:#506155; --action:#164936;
+  --on-action:#fff; --highlight:#dcebcf; --on-highlight:#163a27;
+}
+:root[data-theme=mint] {
+  --base-color:#267b70; --holiday-color:#df9060;
+  --paper:#f6f9f3; --ink:#163b36; --line:#ceded5; --pine:#194f48; --rust:#a94e30;
+  --card:#fffefa; --soft:#dfefe7; --quiet:#48665f; --action:#1c645a; --highlight:#c8ecdb; --on-highlight:#143f38;
+  --manager-border:var(--line); --manager-mint:var(--soft);
+}
+@media screen {
+  :root[data-theme=night] {
+    color-scheme:dark;
+    --base-color:#6ac9b0; --holiday-color:#f7d48e;
+    --paper:#081e24; --grain:none; --ink:#f5f4e9; --line:#34565b; --pine:#b7ecdc; --rust:#ffc189;
+    --card:#102f36; --soft:#1b4147; --quiet:#b7cfcc; --action:#f7d48e; --on-action:#2a2715;
+    --highlight:#f8d68d; --on-highlight:#29240e; --manager-border:var(--line); --manager-mint:var(--soft);
+  }
+}
+html[data-theme] {background:var(--paper);accent-color:var(--action)}
+.salary-graph p::before {background:var(--base-color)}
+.salary-graph p+p::before {background:var(--holiday-color)}
+body:has(.theme-dialog[open]) {overflow:hidden}
+:is(.app,.personal,.access-card) button.theme-open {
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  background:transparent;border:1px solid var(--line);border-radius:999px;color:var(--pine);font:inherit;
+  font-size:13px;font-weight:650;padding:0 13px;min-height:40px;width:auto;white-space:nowrap;box-shadow:none
+}
+.theme-open span {font-size:12px;opacity:.85}
+.personal .employee-links {padding-block:6px}
+.access-card button.theme-open {position:absolute;right:16px;top:16px;background:var(--card)}
+.app .top button.theme-open {margin-left:auto;padding:0 9px;border:none}
+.app .top .theme-open span {display:none}
+.app .tabs button.theme-open {display:none}
+.theme-dialog {color:var(--ink);width:min(420px,94vw);border:1px solid var(--line);background:var(--card);margin:auto;padding:0;border-radius:24px;box-shadow:0 20px 72px #061e2966}
+.theme-dialog::backdrop {background:#071b2380;backdrop-filter:blur(5px)}
+.theme-dialog>div {padding:18px 20px 24px}
+.theme-dialog header {display:flex;align-items:center;justify-content:space-between}
+.theme-dialog header h2 {margin:0}
+.theme-dialog header button {background:var(--soft);color:var(--ink);border:none;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.theme-choices {max-width:760px;font-size:14px}
+.theme-choices [role=group] {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-block:16px}
+.theme-choices button[data-choice] {
+  display:flex;position:relative;align-items:center;gap:9px;font:inherit;font-weight:650;cursor:pointer;
+  border:1px solid var(--line);padding:10px;background:var(--card);color:var(--ink);border-radius:15px;
+  min-height:65px;text-align:left;word-break:keep-all
+}
+.theme-choices button[aria-pressed=true] {border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action);background:var(--soft)}
+.theme-choices button>span {width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--soft)}
+.theme-choices button>svg {margin-left:auto;color:var(--action);flex:none}
+.theme-choices [data-choice=sun] span {background:#ffe6b8;color:#924917}
+.theme-choices [data-choice=mint] span {background:#c8ecdb;color:#194f48}
+.theme-choices [data-choice=night] span {background:#0a2b34;color:#ffdb99}
+.theme-choices p {font-weight:650;margin:0 0 7px}
+.theme-choices small,.theme-hours {display:block;font-size:12px;line-height:1.65;color:var(--quiet);word-break:keep-all}
+.theme-hours {display:flex;flex-wrap:wrap;gap:0 10px;margin-bottom:7px}
+@media(min-width:900px){
+  .app .top button.theme-open {display:none}
+  .app .tabs button.theme-open {display:flex;justify-content:flex-start;padding:12px 16px;gap:14px;font-size:15px;color:inherit;border-color:#ffffff34}
+  .app .tabs .theme-open span {margin-left:auto}
+  .app .tabs {padding-bottom:24px;max-height:calc(100dvh - 91px);overflow-y:auto}
+  .app .tabs .owner-link {position:static;margin:16px 0 0 14px}
+}
+@media(max-width:600px){
+  .theme-dialog {margin:auto auto 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;padding-bottom:var(--bottom-clearance,env(safe-area-inset-bottom,0px))}
+  .theme-dialog>div {padding:12px 16px 20px}
+  .theme-dialog>div::before {content:"";display:block;margin:auto;width:36px;height:4px;background:var(--line);border-radius:4px}
+  .theme-choices [role=group] {grid-template-columns:1fr;gap:6px}
+  .theme-choices button[data-choice] {min-height:52px;padding:6px 12px}
+}
+@media(max-width:365px){
+  .app .top {gap:2px;padding-inline:8px}
+  .app .brand h1 {font-size:14px}
+  .app .brand .logo {flex-basis:28px}
+}
+.daily .task.review-trigger {display:grid;grid-template-columns:auto 1fr auto auto;text-align:left;row-gap:0}
+.request-preview {grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 10px;background:var(--soft);color:var(--ink);border-radius:12px;padding:12px;font-size:13px}
+.request-preview span {margin-right:auto;overflow-wrap:anywhere}
+.request-preview span:first-child {flex-basis:100%;font-weight:700}
+.request-preview strong {color:var(--pine)}
+.request-preview strong:last-child {color:var(--rust)}
+.my-today,.employee-nav {display:none}
+@media(max-width:900px){
+  .employee-home .personal-heading {padding-top:0;min-height:0;gap:8px;margin-bottom:14px}
+  .employee-home .personal-heading h1 {display:flex;align-items:center;min-height:76px;width:57%;max-width:57%;word-break:keep-all;text-wrap:balance}
+  .employee-home .personal-heading::before {width:55%;height:76px;border-radius:0 12px 12px 0;opacity:1}
+  .employee-home .personal-month {width:100%}
+  .employee-home .personal-month .month-trigger {flex:1}
+  .employee-home .personal-grid:has(.my-today) {grid-template-areas:"today" "pay" "calendar" "requests"}
+  .employee-home .my-today {display:block;grid-area:today;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:0 16px}
+  .my-today>div {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;flex-wrap:wrap}
+  .my-today>div+div {border-top:1px solid var(--line)}
+  .my-today strong {display:block;font-size:clamp(19px,5.5vw,25px);font-variant-numeric:tabular-nums;margin:5px 0}
+  .my-today small,.my-today span {color:var(--quiet);font-size:13px}
+  .my-today button {display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;background:var(--action);color:var(--on-action);font-weight:650;border:none;border-radius:14px;cursor:pointer}
+  .employee-nav {display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:4;inset:auto 0 0;padding:8px 10px calc(8px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)));background:var(--card);border-top:1px solid var(--line)}
+  .employee-nav button {background:transparent;color:var(--quiet);font:inherit;font-size:12px;border:none;padding:8px;display:grid;justify-items:center;gap:4px;border-radius:14px;cursor:pointer}
+  .employee-nav button[aria-current] {background:var(--highlight);color:var(--on-highlight);font-weight:700}
+  body .personal.employee-home {padding-bottom:calc(110px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)))}
+  .employee-home .personal-grid>[id] {scroll-margin-top:14px}
+  html:has(.employee-nav) {scroll-padding-bottom:calc(90px + var(--bottom-clearance,env(safe-area-inset-bottom,0px)))}
+}
+@media(max-width:899px){
+  .daily>.paper-tools {display:grid;grid-template-columns:1fr 1fr}
+  .daily>.paper-tools a:first-child {grid-column:1/-1;background:var(--action);color:var(--on-action);min-height:46px}
+  .daily-overview {display:flex;flex-direction:column}
+  .today-track .line {flex-wrap:wrap}
+}
+/* Keep the same header and navigation geometry across the three themes. */
+@media screen {
+  :root[data-theme=mint] {
+    & .app .workspace, & .personal, & .access-page {
+      background:var(--grain),linear-gradient(155deg,#f9faf4 12%,#eff7f2 68%,#e7f3eb)
+    }
+    & .daily .cafe-hero {
+      background:var(--grain),linear-gradient(118deg,#f8faf2,#e3f2e7 54%,#c1e0d3)
+    }
+    & :is(.management-heading,.personal-heading,.access-card,.cafe-hero)::before {
+      background:url(./mint-window.svg) right center/auto 100% no-repeat;
+      mix-blend-mode:normal;opacity:1;mask-image:linear-gradient(90deg,transparent 12%,#000 52%)
+    }
+    & .daily .cafe-hero::before {
+      inset:0 0 0 auto;aspect-ratio:5/2;max-width:100%;height:100%;
+      mask-image:linear-gradient(90deg,transparent 19%,#000 49%)
+    }
+    & .daily .cafe-hero::before, & .employee-home .personal-heading::before {
+      background-image:url(./mint-window.svg#friends)
+    }
+    & .management-heading::before {width:min(47%,290px)}
+    & .personal-heading::before {width:min(38%,256px)}
+    & .access-card::before {
+      background-color:var(--soft);background-size:cover;background-position:center 68%;
+      mask-image:linear-gradient(0deg,transparent,black 28%)
+    }
+    & .app :is(.panel,.schedule-board,.plan-stats>div:not(:last-child)), & .personal :is(.personal-schedule,.changes,.my-today) {
+      border-color:var(--line);background:linear-gradient(130deg,#fffffff2,#fbfdf8d9);box-shadow:0 6px 20px #214d4009
+    }
+    & .app .tabs .tab.active {color:var(--on-highlight)}
+    & .tab-highlight, & .employee-nav button[aria-current] {
+      background:linear-gradient(145deg,#d9f3e6,var(--highlight));box-shadow:inset 0 1px #ffffff80,0 2px 5px #113d3312
+    }
+    & .personal .my-pay, & .app .plan-stats>div:last-child {
+      background:var(--grain),linear-gradient(125deg,#194c46,#266e61);color:white
+    }
+    & :is(.app,.personal,.access-card) :is(button.operation-primary,.changes button.request-submit,.access-card button:not([type]),.my-today button,.view-switch button[aria-pressed=true]) {
+      background:linear-gradient(165deg,#337c70,#18564d);border-color:#154d4466;color:white
+    }
+    & .personal .my-calendar button.has-work:not([aria-pressed=true]) {background:#def1e6;color:#1a5349}
+    & .personal .my-calendar button[aria-pressed=true] {background:var(--action);color:white}
+    & .daily .track .band:nth-of-type(odd) {background:#bcdece;color:#183f36}
+    & .daily .track .band:nth-of-type(even), & .daily .track:nth-child(even) .band:first-of-type {background:#236155;color:white}
+    & .daily .ring svg {color:#b8643d}
+    & .daily .task>svg:first-child {color:var(--action)}
+    & .daily .task b:not([data-empty=true]) {color:var(--rust)}
+    @media (width > 900px) {
+      & .employee-home .personal-heading {padding-right:84px}
+    }
+    @media (min-width:900px) {
+      & .app .tabs button.theme-open {border-color:#c8ecdb57}
+      & .app .tabs :is(button,a):focus-visible {outline-color:#ffe1ac}
+    }
+    @media (max-width:899px) {
+      & .app .tabs, & .employee-nav {background:#f9fdf9f5}
+      & .app .top {background:#f8faf3}
+      & .management-heading::before {opacity:.55}
+      & .employee-home .personal-heading::before {width:min(50%,190px);mask-image:linear-gradient(90deg,transparent 8%,black 58%)}
+    }
+    @media (max-width:560px) {
+      & .daily .cafe-hero::before {mask-image:linear-gradient(90deg,transparent 31%,#000 58%);background-position:78% center}
+    }
+    @media (max-width:365px) {
+      & .daily .cafe-hero::before {mask-image:linear-gradient(90deg,transparent 41%,#000 60%)}
+    }
+  }
+}
+
+
+/* Keep print styles and statement PDFs independent of the screen palette. */
+@media screen {
+  :root[data-theme=night] {
+    & body, & .app, & .access-page {background:var(--paper);color:var(--ink)}
+    & .app .workspace, & .personal {background:radial-gradient(ellipse at top right,#13464c,transparent 680px),var(--paper)}
+    & .app :is(.tabs,.top) {background:#081a21;border-color:var(--line);color:var(--ink)}
+    & .app :is(.top h1,.tabs .tab,.owner-link) {color:var(--quiet)}
+    & .app .tabs .tab.active {color:#ffdc9f}
+    & .tab-highlight {background:linear-gradient(135deg,#24544e,#153d42);box-shadow:inset 0 0 0 1px #8bd3ba6b}
+    & .app .tabs .tab:hover {background:#ffffff0a}
+    @media (min-width:900px) {
+      & .app {--night-rail:#123640;background:linear-gradient(to right,var(--night-rail) var(--sidebar-width),var(--paper) 0)}
+      & .app :is(.tabs,.top) {background:var(--night-rail);box-shadow:inset -1px 0 #82c8cc40}
+      & .app :is(.top h1,.tabs .tab,.owner-link) {color:#d5e9e6}
+      & .app .tabs .tab.active {color:#ffe1a8}
+      & .app .tab-highlight {background:linear-gradient(135deg,#29635c,#204952);box-shadow:inset 0 0 0 1px #94dcc66b}
+      & .app .tabs .tab:not(.active):hover {background:#ffffff10}
+    }
+    & :is(.management-heading,.personal-heading,.access-card,.cafe-hero)::before {
+      mix-blend-mode:normal;background-image:url(./cafe-night.webp);background-position:right 60%;opacity:1
+    }
+    & .cafe-hero {background:#061f20}
+    & .daily .cafe-hero::before {left:0;background-size:auto 100%;mask-image:linear-gradient(90deg,transparent 10%,#000 64%)}
+    & .personal-heading::before {width:46%;opacity:.94}
+    & .cafe-hero p {color:#c8d9d1}
+    & .app :is(.panel,.schedule-board,.plan-stats>div,.stat), & .personal :is(.changes,.personal-schedule,.suggest-board .panel),
+    & .access-card, & .app-confirm, & .app-toast, & dialog:is(.month-picker,.preset-editor,.shift-review,.statement-dialog) {
+      background:linear-gradient(145deg,#ffffff06,transparent),var(--card);
+      color:var(--ink);border-color:var(--line);box-shadow:inset 0 1px #ffffff0c,0 8px 18px #00101726
+    }
+    & .app .plan-stats>div:last-child, & .personal .my-pay, & .personal .my-today {
+      background:linear-gradient(135deg,#1d5251,#113239);border-color:#537672;color:var(--ink)
+    }
+    & .personal .my-pay h2, & .app .plan-stats>div:last-child :is(span,strong) {color:#ffe2a9}
+    & .daily .tracks .track {background:#16353c}
+    & .daily .track .band {background:linear-gradient(150deg,#28705f,#164a44);color:#e6fff2;box-shadow:inset 0 0 0 1px #8bd3ba6b}
+    & .daily .track .band svg {fill:#8be6c9}
+    & .daily .trail {background:#76d7bf}
+    & .daily .track .band:nth-of-type(even), & .daily .track:nth-child(even) .band:first-of-type {background:linear-gradient(160deg,#6e5432,#433920);color:#fff5d9;box-shadow:inset 0 0 0 1px #f7d48e80}
+    & .daily .track .band:nth-of-type(even) svg, & .daily .track:nth-child(even) .band:first-of-type svg {fill:#ffcd78}
+    & .daily .track>span {background:repeating-linear-gradient(-50deg,#1b3637 0 5px,#2a4747 5px 7px);color:var(--quiet)}
+    & .marker small {color:#251a0a}
+    & .ring svg {color:var(--action)}
+    & .daily h3 small, & .app .month-recap, & .app .staff-entry summary small,
+    & :is(.muted,.ruler,.access-card p,.access-card aside,.personal p,.my-key span,.my-calendar>span,.calendar-hint,
+      .operation-row small,.plan-stats span,.shift-clock label,.shift-tools-head strong,.shift-presets small,.preset-editor small,
+      .holiday-form small,.bulk-row small,.staff-events small,.pay-status p,.pay-log p,.payment-controls small,
+      .suggest-intro p,.suggest-board small,.suggest-empty span,.review-person time,.shift-review th,.shift-review .review-basis,
+      .statement-sheet small,.statement-sheet p,.pay-kicker,.app-confirm p,.date-pick small,.batch small,.week-heading,.week-roster .week-empty,
+      .week-shift time,.management-actions small,.app-confirm small) {color:var(--quiet)}
+    & :is(.app,.personal,.preset-editor) .shift-clock label {color:var(--quiet)}
+    & :is(.app,.personal,.access-card,.preset-editor,dialog) :is(input,select,textarea):not([type=checkbox],[type=radio]),
+    & .app :is(.panel,.schedule-board) :is(input,select,textarea):not([type=checkbox],[type=radio]),
+    & .personal .changes select:disabled, & .shift-clock>div {
+      color:var(--ink);background:#0a222a;border-color:#517079
+    }
+    & input::placeholder, & textarea::placeholder {color:#95acac}
+    & .app :is(input[type=radio],input[type=checkbox]) {accent-color:var(--action)}
+    & :is(.app,.personal,.preset-editor) .shift-clock>div input[type=text] {background:transparent;color:var(--ink)}
+    & .shift-clock[data-active=true]>div {border-color:var(--action)}
+    & :is(.app,.personal,.access-card,.app-confirm) :is(button.secondary,button.pay-action,.paper-tools>a,.sub-tools>button,
+      .personal-month button,.account-bar button,.password-settings button,.changes>.line button,.changes article button,
+      .confirm-actions button,.show-shifts,.excel-tools label),
+    & :is(.track-key button,.week-heading button,.month-trigger,.month-grid button,.date-pick button,.preset-options button,
+      .preset-week button,.entry-chips[role=group] button,.personal-schedule .shift-change-link,.view-switch button,.suggest-filters button,.statement-tools button),
+    & :is(.app,.personal,.preset-editor) .shift-options .clock-choices button {
+      background:#21484c;color:var(--ink);border-color:#47666b;box-shadow:inset 0 1px #ffffff0d
+    }
+    & :is(.app,.personal,.access-card,.app-confirm) :is(button.operation-primary,button.secondary[aria-expanded=true],
+      button.secondary[aria-pressed=true],.access-card button:not(.theme-open),.password-settings form button,.changes button.request-submit,
+      .confirm-actions button[type=submit],.excel-tools label,.suggest-primary),
+    & :is(.app,.personal,.preset-editor,.month-picker) :is(.pick-grid,.preset-options,.preset-week,.clock-choices,.entry-chips,.entry-switch,.view-switch,.month-grid,.suggest-filters) button[aria-pressed=true] {
+      background:var(--action);color:var(--on-action);border-color:transparent;box-shadow:none
+    }
+    & .preset-options button[aria-pressed=true] small {color:#504424}
+    & .app button.secondary.destructive, & .app-confirm[data-danger=true] .confirm-actions button[type=submit] {background:#6b3130;color:#ffe8df}
+    & .app :is(.date-pick,.holiday-week,.owner-tools .password-settings form,.pay-steps [aria-current],.holiday-total,.draft-notice,.view-switch),
+    & :is(.staff-initial,.staff-events,.wage-period,.initial-shift,.shift-options,.shift-wheels,.holiday-form,.payment-progress,.pay-total,.statement-tools,.dev-delivery,
+      .entry-switch [role=group],.my-day,.password-settings form,.password-settings p,.skeleton span,.bulk-list,.bulk-summary,.pattern-source,
+      .shift-review .review-picker,.roster-status,.file-status,.review-cost,.week-row[data-selected=true]) {
+      background:var(--soft);color:var(--ink);border-color:var(--line);box-shadow:none
+    }
+    & :is(.staff-log summary,.staff-events time,.pay-close summary,.payment-progress p,.shift-presets .preset-head button,.preset-editor .line button,
+      .preset-editor [role=status],.personal .change-pay,.week-date,.entry-switch button,.entry-switch [role=group] button) {color:var(--pine)}
+    & :is(.pay-detail,.personal .item,.changes article,.pattern-day,.bulk-row,.staff-log,.week-row,.personal-tools,.suggest-row,.pay-close details) {border-color:var(--line)}
+    & .app :is(.check-note:not(:empty),.holiday-total strong,.staff-entry summary .check-note,.danger,.roster-error),
+    & :is(.app,.personal,.access-card) [role=alert], & .entry-warning {color:#ffb199}
+    & .management-actions {background:var(--line)}
+    & .management-actions>:is(button,a) {color:var(--ink);background:var(--card)}
+    & .management-actions>:not(:disabled):hover {background:var(--soft)}
+    & .app .roster .calendar {background:#08222b;border-color:var(--line)}
+    & .app .roster .calendar>div, & .app .roster button.day {background:#102f36;color:var(--ink);border-color:var(--line)}
+    & .app .roster button.day[aria-pressed=true], & .app .roster button.day:hover {background:#21464b;box-shadow:inset 0 0 0 2px var(--action)}
+    & .roster :is(.shift-tag,.week-shift) {color:#f6f7ee;background:color-mix(in srgb,var(--bar) 23%,var(--card))}
+    & :is(.roster .weekday:first-child,.roster .day:nth-child(7n+1) .day-number,.my-calendar>span:first-child,.week-heading+.week-row .week-date) {color:#ffa993}
+    & :is(.roster .weekday:nth-child(7),.roster .day:nth-child(7n) .day-number,.my-calendar>span:nth-child(7),.week-row:last-child .week-date) {color:#a0c6ff}
+    & .roster .day[aria-current=date] .day-number, & .week-roster .week-row .week-date[aria-pressed=true],
+    & .personal .my-calendar button[aria-pressed=true], & .today-label {color:var(--on-highlight);background:var(--highlight)}
+    & .personal .my-calendar button:not(.has-work,[aria-pressed=true]) {background:#112b32;color:var(--quiet)}
+    & .personal .my-calendar button.has-work:not([aria-pressed=true]) {background:#25534f;color:#d6fff2;box-shadow:inset 0 0 0 1px #418076}
+    & .my-key span::before {background:#25534f;border-color:#418076}
+    & .my-key span:last-child::before {background:var(--highlight);border-color:var(--highlight)}
+    & .review-body {--tone:#b4f2d9;--tint:#174e49}
+    & .review-body[data-short=true] {--tone:#ffdcad;--tint:#5a412a}
+    & .review-impact {background:var(--tint)}
+    & .shift-review header button:hover {background:var(--soft)}
+    & :is(.app .roster-guide,.grade-hint,.grade-name,.staff-log,.entry-switch,.entry-hint,.holiday-status,.month-footer button:last-child,
+      .planner .pattern-source small,.personal .changes article p,.app-toast button,.staff-events .superseded) {color:var(--quiet)}
+    & :is(.year-step button,.excel-tools,.bulk-types button,.personal .changes .request-impact,.personal .changes .change-notice) {background:var(--soft);color:var(--ink)}
+    & .bulk-types button[aria-pressed=true] {background:var(--action);color:var(--on-action)}
+    & .month-sheet button:hover:not(:disabled) {background-color:#31645e}
+    & .shift-wheels::before {background:#0a2529}
+    & .shift-wheels::after {color:var(--quiet)}
+    & :is(.app,.personal,.preset-editor) .shift-options .shift-wheel button {color:var(--quiet)}
+    & :is(.app,.personal,.preset-editor) .shift-options .shift-wheel button.current {color:var(--action)}
+    & .app-toast>svg {color:var(--pine)}
+    & .app-toast[data-error=true]>svg {color:#ffb199}
+    & .staff-list article {border-color:var(--line)}
+  }
+}
+@media screen and (max-width:899px){
+  :root[data-theme=night] .daily .cafe-hero::before {background-position:74% center;mask-image:linear-gradient(90deg,transparent 8%,#000 78%)}
+  :root[data-theme=night] .app .management-heading::before {opacity:.5}
+}

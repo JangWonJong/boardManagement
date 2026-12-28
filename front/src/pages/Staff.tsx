@@ -1,8 +1,9 @@
 import { useFeedback } from '../Feedback'
+import { DraftNotice, useDraftGuard, useOwnerDrafts } from '../OwnerDrafts'
 import { EmploymentHistory, statusLabel } from './EmploymentHistory'
 import { ShiftPresets } from './ShiftPresets'
-import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
-import { useRef, useState, type FormEvent } from 'react'
+import { Clocks, Quantity } from '../InputOptions'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {Link} from 'react-router-dom'
 import {rateNotice,breakNotice,rates} from '../checks'
 import { MonthDays } from './MonthDays'
@@ -12,15 +13,32 @@ import { dateKey, isDemo, money, storeToday, shiftLength, useOperations, type Em
 
 const emptyStaff = { id: 0, name: '', wage: '', gradeId: 0, hiredOn:'', wageFrom:'', scheduleRate:false }
 const firstShift = () => ({ dates: [] as string[], start: '17:00', end: '23:00', breakMinutes: '0' })
+type StaffDraft={draft:typeof emptyStaff; baseline:typeof emptyStaff; schedule?:ReturnType<typeof firstShift>}
 
 export function Staff() {
   const { ask,toast } = useFeedback()
-  const modeTime = useDirect('time')
-  const [schedule, setSchedule] = useState<ReturnType<typeof firstShift>>()
+  const {items,put}=useOwnerDrafts()
+  const saved=items.staff as StaffDraft|undefined
+  const [schedule, setSchedule] = useState(saved?.schedule)
+  const firstSchedule=useRef<HTMLDetailsElement>(null)
+  function focusSchedule(selector:string){
+    const panel=firstSchedule.current
+    if(!panel)return
+    panel.open=true
+    const target=panel.querySelector<HTMLElement>(selector) ?? panel.querySelector('summary')
+    target?.focus({preventScroll:true})
+    target?.scrollIntoView({block:'center'})
+  }
   const { staff, shifts, grades, history, mutate, loading } = useOperations()
-  const [show,setShow]=useState(false)
-  const [draft, setDraft] = useState(emptyStaff)
+  const [show,setShow]=useState(!!saved)
+  const [draft, setDraft] = useState(saved?.draft ?? emptyStaff)
+  const [baseline,setBaseline]=useState(saved?.baseline ?? emptyStaff)
   const [message, setMessage] = useState('')
+  const dirty=show && (!!schedule || JSON.stringify(draft)!==JSON.stringify(baseline))
+  useDraftGuard(draft.id?'직원 정보 수정':'직원 등록',dirty,loading && show)
+  useLayoutEffect(()=>{
+    put('staff',dirty ? {draft,baseline,schedule} : undefined)
+  },[put,dirty,draft,baseline,schedule])
 
   const selectedGrade = grades.find(g => g.id === draft.gradeId)
   const original = staff.find(person => person.id === draft.id)
@@ -38,27 +56,61 @@ export function Staff() {
     })
   }
 
-  function edit(person: Employee) {
+  async function confirmDiscard(title:string,action:string) {
+    return !dirty || !!await ask({title,action,danger:true,cancel:'계속 작성',
+      detail:'저장하지 않은 직원 정보'+(schedule?'와 근무 일정 '+schedule.dates.length+'일':'')+'이 삭제돼요.'})
+  }
+
+  function resetForm(){
+    setShow(false)
+    setDraft(emptyStaff)
+    setBaseline(emptyStaff)
+    setSchedule(undefined)
+    setMessage('')
+  }
+
+  async function edit(person: Employee) {
+    if(show && person.id===draft.id){focusForm();return}
+    if(!await confirmDiscard('다른 직원 정보로 바꿀까요?','초안 버리고 수정'))return
     setMessage('')
     setSchedule(undefined)
-    setDraft({ ...emptyStaff, id:person.id, name:person.name, hiredOn:person.hiredOn ?? '', wageFrom:storeToday(), gradeId: person.gradeId ?? 0, wage: String(person.wage) })
+    const initial={ ...emptyStaff, id:person.id, name:person.name, hiredOn:person.hiredOn ?? '', wageFrom:storeToday(), gradeId: person.gradeId ?? 0, wage: String(person.wage) }
+    setBaseline(initial)
+    setDraft(initial)
     focusForm()
+  }
+
+  async function toggleSchedule(enabled:boolean){
+    if(enabled){setSchedule(firstShift());return}
+    if(schedule && JSON.stringify(schedule)!==JSON.stringify(firstShift()) && !await ask({
+      title:'근무 일정을 지울까요?',detail:'직원 정보는 유지하고 선택한 날짜와 근무시간만 삭제해요.',
+      cancel:'일정 유지',action:'일정 삭제',danger:true}))return
+    setSchedule(undefined)
   }
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if(loading)return
+    if(draft.id && (!original || original.name!==baseline.name || original.wage!==Number(baseline.wage)
+      || (original.gradeId??0)!==baseline.gradeId || (original.hiredOn??'')!==baseline.hiredOn)){
+      setMessage('직원 정보가 바뀌었어요. 현재 입력을 확인한 뒤 취소하고 다시 수정해 주세요.')
+      return
+    }
     const name = draft.name.trim()
     const wage = Number(draft.wage)
     if (!name || !Number.isSafeInteger(wage) || wage < 1) {
       setMessage('이름과 올바른 시급을 입력해 주세요.')
+      if(!name)nameInput.current?.focus()
       return
     }
     if (schedule && Number(schedule.breakMinutes) >= shiftLength(schedule.start, schedule.end)) {
       setMessage('휴게시간은 전체 근무시간보다 짧아야 합니다.')
+      focusSchedule('input[name="break"]')
       return
     }
     if (schedule && (!schedule.dates.length || schedule.dates.length>300)) {
       setMessage('근무일을 1~300일 선택해 주세요.')
+      focusSchedule('.date-pick button[aria-label^="20"], .date-text input')
       return
     }
     if (changeRate && affected.length && !await ask({
@@ -71,15 +123,14 @@ export function Staff() {
     setMessage(error)
     if (!error) toast(changeRate ? draft.wageFrom+'부터 적용되는 시급을 저장했습니다.' :
       schedule ? '직원과 근무 일정을 함께 등록했습니다.' : '직원 정보를 저장했습니다.')
-    if (!error) {setSchedule(undefined);setShow(false)}
-    if (!error) setDraft(emptyStaff)
+    if (!error) {put('staff');resetForm()}
   }
 
   async function remove(person: Employee) {
-    if (!await ask({title:'직원을 삭제할까요?',detail:person.name+' 직원의 계정도 함께 삭제됩니다.',action:'직원 삭제',danger:true})) return
+    if (!await ask({title:'직원을 삭제할까요?',detail:person.name+' 직원의 계정도 함께 삭제됩니다.'+(dirty && draft.id===person.id?' 작성 중인 수정 내용도 삭제돼요.':''),action:'직원 삭제',danger:true})) return
     setMessage('저장 중…')
     const error = await mutate('/staff/' + person.id, 'DELETE')
-    if (!error && draft.id === person.id) setDraft(emptyStaff)
+    if (!error && draft.id === person.id) {put('staff');resetForm()}
     setMessage(error)
     if (!error) toast(person.name+' 직원을 삭제했습니다.')
   }
@@ -88,10 +139,13 @@ export function Staff() {
     <>
       <div className="line management-heading"><h2>직원 관리</h2>
         <button className="operation-primary" disabled={loading} onClick={async()=>{
-          if(show && !await ask({title:'새 직원을 등록할까요?',detail:'작성 중인 내용은 저장되지 않습니다.',action:'새로 작성'})) return
-          setDraft(emptyStaff);setSchedule(undefined);setMessage('');focusForm()
+          if(!await confirmDiscard('새 직원을 등록할까요?','초안 버리고 새로 작성')) return
+          resetForm();focusForm()
         }}><UserPlus size={16}/> 직원 등록</button>
       </div>
+      {show && <div className="draft-tools"><DraftNotice saved={dirty}/>
+        <button className="secondary" disabled={loading} onClick={focusForm}>{dirty?'이어서 작성':'입력란으로'}</button>
+      </div>}
       {!show && message && <p role="status">{message}</p>}
       <section className="panel staff-list">
         <h3>직원 목록 · {staff.length}명</h3>
@@ -110,7 +164,7 @@ export function Staff() {
             <Link to={'/schedule?staff='+person.id}>근무표</Link>
             <Link to={'/pay?staff='+person.id}>급여 내역</Link>
             <div className="operation-actions">
-              <button type="button" className="secondary" onClick={() => edit(person)}>수정</button>
+              <button type="button" disabled={loading} className="secondary" onClick={() => edit(person)}>수정</button>
               {!shifts.some(s=>s.staffId===person.id) && !history.some(h=>h.staffId===person.id) &&
                 <button type="button" className="secondary destructive" onClick={() => remove(person)}>삭제</button>}
             </div>
@@ -123,7 +177,7 @@ export function Staff() {
       {show && <section className="panel">
         <h3>{draft.id ? '직원 정보 수정' : '직원 등록'}</h3>
         {!draft.id && !isDemo && <p className="muted">이름이 로그인 아이디가 됩니다. 공통 초기 비밀번호는 첫 로그인 후 변경하도록 안내해 주세요.</p>}
-        <form className="operation-form" onSubmit={save}>
+        <form className="operation-form" onSubmit={save} inert={loading}>
           <label>직원 이름 · 로그인 아이디<input ref={nameInput} required maxLength={30} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
           {!isDemo && <label>입사일 (선택)<input type="date" value={draft.hiredOn} required={!!original?.hiredOn}
             onChange={e=>setDraft({...draft,hiredOn:e.target.value})}/></label>}
@@ -159,24 +213,24 @@ export function Staff() {
             </>}
           </div>}
           {!draft.id && !isDemo && <div className="initial-shift">
-            <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => setSchedule(e.target.checked ? firstShift() : undefined)} />근무 일정도 함께 등록</label>
-            {schedule && <>
+            <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => void toggleSchedule(e.target.checked)} />근무 일정도 함께 등록</label>
+            {schedule && <details className="first-schedule" open ref={firstSchedule} onInvalidCapture={e=>{e.currentTarget.open=true}}>
+              <summary>첫 근무 일정 · {schedule.dates.length}일 · {schedule.start}–{schedule.end<=schedule.start?'익일 ':''}{schedule.end}</summary>
               <small className="muted">선택한 날짜에만 등록됩니다. 매주 반복하려면 근무표 → 정기 근무 설정에서 기존 일정을 불러오세요.</small>
-              <MonthDays initial={dateKey(new Date())} dates={schedule.dates} onChange={dates=>setSchedule({...schedule,dates})}/>
+              <MonthDays initial={schedule.dates[0] ?? dateKey(new Date())} dates={schedule.dates} onChange={dates=>setSchedule({...schedule,dates})} protectSelection/>
               <ShiftPresets kind="time" value={schedule} apply={hours => setSchedule({...schedule, ...hours})}/>
-              <TimeSwitch {...modeTime}/>
               <div className="shift-fields clock-fields">
-                <Clocks direct={modeTime.direct} times={schedule} update={part=>setSchedule({...schedule,...part})}/>
+                <Clocks times={schedule} update={part=>setSchedule({...schedule,...part})}/>
               </div>
-              <Quantity value={schedule.breakMinutes} change={breakMinutes=>setSchedule({...schedule,breakMinutes})}/>
+              <Quantity name="break" value={schedule.breakMinutes} change={breakMinutes=>setSchedule({...schedule,breakMinutes})}/>
               <small className="muted">퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
-            </>}
+            </details>}
           </div>}
           {schedule && <small className="check-note">{breakNotice(schedule)}</small>}
           {draft.wage && Number(draft.wage)<rates[(draft.wageFrom||draft.hiredOn||storeToday()).slice(0,4)] && <small className="check-note">적용 연도의 최저시급보다 낮습니다. 시급을 확인하세요.</small>}
           <div className="operation-actions">
             <button className="operation-primary" disabled={loading}>{draft.id ? '변경 저장' : '직원 등록'}</button>
-            <button type="button" className="secondary" onClick={() => {setDraft(emptyStaff);setShow(false);setMessage('')}}>취소</button>
+            <button type="button" className="secondary" onClick={async()=>{if(await confirmDiscard('작성을 취소할까요?','작성 내용 삭제'))resetForm()}}>취소</button>
           </div>
         </form>
         <p className="muted" role="status">{message}</p>

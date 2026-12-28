@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { CircleAlert, CircleCheck, MessageSquareText, ShieldQuestion, X } from 'lucide-react'
 import './feedback.css'
 
-type Question = { title:string; detail:string; action:string; danger?:boolean; reason?:boolean; reasonLabel?:string }
+type Question = { title:string; detail:string; action:string; cancel?:string; danger?:boolean; reason?:boolean; reasonLabel?:string }
 type Answer = (value:string|null)=>void
 type FeedbackApi = {
   ask: (question:Question)=>Promise<string|null>
@@ -78,7 +78,7 @@ function Confirm({question:q,finish}:{question:Question;finish:Answer}) {
         <small>{reason.length} / 300</small>
       </label>}
       <div className="confirm-actions">
-        <button type="button" onClick={()=>finish(null)}>취소</button>
+        <button type="button" onClick={()=>finish(null)}>{q.cancel ?? '취소'}</button>
         <button type="submit" disabled={q.reason && !reason.trim()}>{q.action}</button>
       </div>
     </form>

@@ -24,6 +24,11 @@
 .confirm-actions button { background:#f0f4f2; color:#35473f; border:0; border-radius:10px; font-weight:650; min-height:44px; cursor:pointer }
 .confirm-actions button:last-child { background:var(--accent); color:white }
 .confirm-actions button:disabled { opacity:.5; cursor:not-allowed }
+.app .draft-notice {background:#e5efe6;color:#1c503c;border-radius:12px;font-size:13px;line-height:1.6;padding:10px 14px;margin:10px 0;word-break:keep-all}
+.app .draft-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.app .draft-tools .draft-notice {margin:0;flex:1 1 210px}
+.app .draft-tools button {min-height:42px;padding:8px 14px;font:inherit;font-weight:600;font-size:14px}
+.app-confirm .confirm-actions button {word-break:keep-all;padding:8px}
 @media(max-width:899px){
   .app-toast { left:12px; right:12px; margin:auto; bottom:calc(84px + env(safe-area-inset-bottom)) }
   .app-confirm { padding:18px }

@@ -1,12 +1,14 @@
 import { InputSwitch, useDirect } from '../InputOptions'
 import { useState } from 'react'
 import { dateKey } from '../operations'
+import {useFeedback} from '../Feedback'
 
 import { ShiftPresets, weekdays } from './ShiftPresets'
 export { weekdays }
-export function MonthDays({ dates, onChange, initial }: {
-  dates: string[]; onChange: (dates: string[]) => void; initial: string
+export function MonthDays({ dates, onChange, initial, protectSelection=false }: {
+  dates: string[]; onChange: (dates: string[]) => void; initial: string; protectSelection?:boolean
 }) {
+  const {ask}=useFeedback()
   const [month, setMonth] = useState(initial.slice(0,7))
   const [y,m] = month.split('-').map(Number)
   const days = Array.from({length:new Date(y,m,0).getDate()}, (_,i) => new Date(y,m-1,i+1))
@@ -37,11 +39,17 @@ export function MonthDays({ dates, onChange, initial }: {
   }
   const mask = weekdays.reduce((bits,_,i) => days.filter(d => d.getDay() === i)
     .every(d => selected.has(dateKey(d))) ? bits | (1 << i) : bits, 0)
-  function applyWeek(mask: number) {
+  async function replaceDates(next:string[]){
+    if(protectSelection && dates.some(date=>!next.includes(date)) && !await ask({
+      title:'선택한 날짜를 바꿀까요?',detail:'기존 '+dates.length+'일 중 '+dates.filter(date=>!next.includes(date)).length+'일이 선택 해제돼요.',
+      cancel:'기존 선택 유지',action:next.length?'날짜 변경':'모두 해제',danger:true}))return
     reset()
+    onChange(next)
+  }
+  function applyWeek(mask: number) {
     const otherMonths = dates.filter(d => !d.startsWith(month+'-'))
     const matching = days.filter(d => mask & (1 << d.getDay())).map(dateKey)
-    onChange([...otherMonths, ...matching].sort())
+    void replaceDates([...otherMonths, ...matching].sort())
   }
   return <div className="date-pick">
     <InputSwitch title="근무일" direct={mode.direct} choose={next=>{reset();mode.choose(next)}}/>
@@ -73,8 +81,11 @@ export function MonthDays({ dates, onChange, initial }: {
     </div></>}
     <div className="line">
       <strong>총 {dates.length}일 선택</strong>
-      <button type="button" onClick={() => {reset();toggle(days)}}>{days.every(d=>selected.has(dateKey(d))) ? '이 달 선택 해제' : '이 달 전체 선택'}</button>
-      <button type="button" onClick={() => {reset();onChange([])}}>모든 달 선택 해제</button>
+      <button type="button" onClick={() => {
+        if(days.every(d=>selected.has(dateKey(d))))void replaceDates(dates.filter(d=>!d.startsWith(month)))
+        else {reset();toggle(days)}
+      }}>{days.every(d=>selected.has(dateKey(d))) ? '이 달 선택 해제' : '이 달 전체 선택'}</button>
+      <button type="button" onClick={() => void replaceDates([])}>모든 달 선택 해제</button>
     </div>
     {dates.some(d => !d.startsWith(month)) && <small>다른 달에서 선택한 날짜도 포함됩니다.</small>}
   </div>

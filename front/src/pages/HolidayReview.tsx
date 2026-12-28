@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api, dateKey, holidayResult, money, paidMinutes, storeToday, useOperations, wageOn, type HolidayInput, type PayrollRow } from '../operations'
 import { duration } from './PayStatement'
 import { useFeedback } from '../Feedback'
+import { DraftNotice, useOwnerDrafts } from '../OwnerDrafts'
 import type { Weekly } from './Planner'
 
 const days=[...'일월화수목금토']
@@ -21,18 +22,22 @@ function estimate(w:HolidayInput) {
   return {text:money(amount),amount}
 }
 
-type Props={row:PayrollRow;month:string;done:()=>void}
-export function HolidayReview({row,month,done}:Props) {
+type ReviewDraft = {day:number;start:number;weeks:HolidayInput[];hours:string;minutes:string;basis:string}
+export function reviewKey(month:string,staffId:number){return 'review:'+month+':'+staffId}
+type Props={row:PayrollRow;month:string;done:()=>void;busy:boolean;setBusy:(busy:boolean)=>void}
+export function HolidayReview({row,month,done,busy,setBusy}:Props) {
   const {history}=useOperations()
-  const {toast}=useFeedback()
+  const {toast,ask}=useFeedback()
+  const {items,put}=useOwnerDrafts()
+  const key=reviewKey(month,row.person.id)
+  const draft=items[key] as ReviewDraft|undefined
   const previous=row.holiday?.weeks.map(w=>w.input)
-  const [day,setDay]=useState(previous?weekday(previous[0].holiday):0)
-  const [start,setStart]=useState(previous?weekday(previous[0].weekStart):1)
+  const day=draft?.day ?? (previous?.length?weekday(previous[0].holiday):0)
+  const start=draft?.start ?? (previous?.length?weekday(previous[0].weekStart):1)
   const [error,setError]=useState('')
-  const [busy,setBusy]=useState(false)
   const [checked,setChecked]=useState(false)
-  const [hours,setHours]=useState('')
-  const [minutes,setMinutes]=useState('')
+  const hours=draft?.hours ?? ''
+  const minutes=draft?.minutes ?? ''
   const weekly=Number(hours)*60+Number(minutes)
   const today=storeToday()
   function blank(d:number,s:number):HolidayInput[]{
@@ -44,12 +49,48 @@ export function HolidayReview({row,month,done}:Props) {
     }
     return result
   }
-  const [weeks,setWeeks]=useState<HolidayInput[]>(()=>previous?.map(w=>row.holiday?.stale?{...w,attendance:'PENDING'}:w)??blank(day,start))
-  function replace(next:HolidayInput[]){
-    setWeeks(next);setError('');setChecked(false)
+  const basis=JSON.stringify([row.holiday?.id,row.person.wage,row.entries.map(s=>[s.id,s.date,s.start,s.end,s.breakMinutes,s.wage,s.approvalId])])
+  const changed=!!draft && basis!==draft.basis
+  const weeks:HolidayInput[]=draft?.weeks ?? previous?.map(w=>row.holiday?.stale?{...w,attendance:'PENDING'}:w) ?? blank(day,start)
+  const cards=useRef<(HTMLDetailsElement|null)[]>([])
+  const pending=weeks.filter(w=>w.attendance==='PENDING').length
+  const invalid=weeks.findIndex(w=>estimate(w).invalid)
+  function jumpToWeek(index:number){
+    const card=cards.current[index]
+    if(!card)return
+    card.open=true
+    card.querySelector('summary')?.focus({preventScroll:true})
+    card.scrollIntoView({block:'center'})
+  }
+  function edit(patch:Partial<ReviewDraft>){
+    put(key,{day,start,weeks,hours,minutes,basis:draft?.basis ?? basis,...patch})
+    setError('')
+    setChecked(false)
   }
   function update(i:number,part:Partial<HolidayInput>){
-    replace(weeks.map((w,index)=>index===i?{...w,...part}:w))
+    edit({weeks:weeks.map((w,index)=>index===i?{...w,...part}:w)})
+  }
+  async function changeDays(nextDay:number,nextStart:number){
+    const next=blank(nextDay,nextStart)
+    if((draft || previous?.length || checked) && !await ask({
+      title:'검토 기준을 변경할까요?',
+      detail:'주 시작일 '+days[nextStart]+'요일 · 유급 주휴일 '+days[nextDay]+'요일\n주별 시간, 통상시급과 출근 확인이 초기화돼요. 저장 전까지 기존 급여는 유지돼요.',
+      action:'초기화 후 변경',cancel:'입력 유지',danger:true}))return
+    edit({day:nextDay,start:nextStart,weeks:next,basis})
+  }
+  async function fillWeeks(){
+    const total=weekly*4
+    if(weeks.some(w=>w.periodDays!==28 || (w.contractMinutes && w.contractMinutes!==total)) &&
+      !await ask({title:'각 주에 같은 기준을 적용할까요?',detail:'주별 산정 기간과 소정시간을 28일, '+duration(total)+'으로 바꿔요. 시급과 출근 확인은 유지돼요.',
+        cancel:'입력 유지',action:'일괄 적용'}))return
+    edit({weeks:weeks.map(w=>({...w,contractMinutes:total,periodDays:28}))})
+  }
+  async function discard(){
+    if(!await ask({title:'주휴 검토 초안을 삭제할까요?',detail:month+' · '+row.person.name+'님의 임시 입력만 지워요. 서버에 저장한 검토 내용은 유지돼요.',
+      action:'초안 삭제',cancel:'계속 작성',danger:true}))return
+    put(key)
+    setChecked(false)
+    setError('')
   }
   async function pattern(){
     setBusy(true)
@@ -57,30 +98,39 @@ export function HolidayReview({row,month,done}:Props) {
       const rows=(await api<Weekly[]>('/patterns')).filter(w=>w.staffId===row.person.id)
       if(!rows.length) return setError('정기 설정이 없습니다. 계약서에 정한 주당 시간을 입력하세요.')
       const total=rows.reduce((n,w)=>n+paidMinutes(w),0)
-      setHours(String(Math.floor(total/60)))
-      setMinutes(String(total%60))
-      setError('')
+      if((hours || minutes) && weekly!==total && !await ask({title:'주당 시간을 바꿀까요?',
+        detail:'정기 근무에서 가져온 '+duration(total)+'으로 주당 시간과 추가 분을 바꿔요.',
+        cancel:'입력 유지',action:'가져오기'}))return
+      edit({hours:String(Math.floor(total/60)),minutes:String(total%60)})
     }catch{setError('정기 근무를 불러오지 못했습니다.')}
     finally{setBusy(false)}
   }
   async function save(e:FormEvent){
     e.preventDefault()
     if(!checked || busy) return
+    if(changed && !await ask({title:'변경된 근무 기준을 확인했나요?',
+      detail:'초안 작성 이후 근무, 시급 또는 저장된 검토가 바뀌었어요. 지금 입력한 내용으로 새 검토를 저장할까요?',
+      action:'확인 후 저장',cancel:'다시 검토'}))return
     setBusy(true)
     try{
       await api('/payroll/weekly-holidays?month='+month,'POST',{staffId:row.person.id,entries:row.entries,previousId:row.holiday?.id??0,weeks})
+      put(key)
       toast(row.person.name+'님의 주휴 검토를 저장했습니다.')
       done()
-    }catch(err){setError(err instanceof Error?err.message:'저장 실패');setBusy(false)}
+    }catch(err){setError(err instanceof Error?err.message:'저장 실패')}
+    finally{setBusy(false)}
   }
   const options=days.map((d,i)=><option key={d} value={i}>{d}요일</option>)
   return <form className="holiday-form" onSubmit={save}>
     <h3>{row.person.name} · 주휴수당 검토</h3>
+    <div className="draft-tools"><DraftNotice saved={!!draft}/>
+      <button type="button" className="secondary" disabled={busy || !draft} onClick={discard}>초안 삭제</button></div>
+    {changed && <p role="alert">근무, 시급 또는 저장된 검토가 바뀌었어요. 임시 입력과 최신 기록을 비교하고 저장해 주세요.</p>}
     <p>주휴일이 속한 달에 합산합니다. 계약상 한 주와 주휴일을 확인하세요. 요일을 바꾸면 이 화면의 입력이 초기화됩니다.</p>
     <fieldset disabled={busy}>
       <div className="holiday-fields">
-        <label>주 시작일<select value={start} onChange={e=>{setStart(+e.target.value);replace(blank(day,+e.target.value))}}>{options}</select></label>
-        <label>유급 주휴일<select value={day} onChange={e=>{setDay(+e.target.value);replace(blank(+e.target.value,start))}}>{options}</select></label>
+        <label>주 시작일<select value={start} onChange={e=>void changeDays(day,+e.target.value)}>{options}</select></label>
+        <label>유급 주휴일<select value={day} onChange={e=>void changeDays(+e.target.value,start)}>{options}</select></label>
       </div>
       <details className="holiday-help">
         <summary>계산 기준과 예외 확인</summary>
@@ -93,39 +143,46 @@ export function HolidayReview({row,month,done}:Props) {
         <b>매주 같은 시간으로 계약한 경우</b>
         <button type="button" className="secondary" onClick={pattern}>정기 근무에서 가져오기</button>
         <div className="holiday-fields">
-          <label>주당 시간<input type="number" min="0" max="40" value={hours} placeholder="22" onChange={e=>setHours(e.target.value)}/></label>
-          <label>추가 분<input type="number" min="0" max="59" value={minutes} placeholder="30" onChange={e=>setMinutes(e.target.value)}/></label>
+          <label>주당 시간<input type="number" min="0" max="40" value={hours} placeholder="22" onChange={e=>edit({hours:e.target.value})}/></label>
+          <label>추가 분<input type="number" min="0" max="59" value={minutes} placeholder="30" onChange={e=>edit({minutes:e.target.value})}/></label>
         </div>
         <button type="button" className="secondary" disabled={!Number.isInteger(weekly)||weekly<=0||weekly>2400||+minutes>59||+minutes<0||+hours<0}
-          onClick={()=>replace(weeks.map(w=>({...w,contractMinutes:weekly*4,periodDays:28})))}>
+          onClick={fillWeeks}>
           {weekly?duration(weekly)+' × 4주 적용':'4주 기준으로 채우기'}
         </button>
       </div>
       <p>실제 출근 기록과 계약은 다를 수 있어요. 변동 근무는 각 주의 산정 기간과 합계 시간을 직접 수정하세요. 통상근로일 수와 통상시급도 확인하세요.</p>
+      <div className="week-progress">
+        <b aria-live="polite">전체 {weeks.length}주 · 확인 대기 {pending}주</b>
+        {pending>0 && <button type="button" className="secondary" onClick={()=>jumpToWeek(weeks.findIndex(w=>w.attendance==='PENDING'))}>미검토 주로 이동</button>}
+      </div>
       {weeks.map((w,i)=>{
         const preview=estimate(w)
         const end=move(w.weekStart,6)
-        return <div className="holiday-week" key={w.holiday}>
-          <div className="line"><b>주휴일 {w.holiday.slice(5).replace('-','/')}</b><strong>{preview.text}</strong></div>
+        const prefix=(i+1)+'주차 '
+        return <details className="holiday-week" key={w.holiday+':'+start} open={i===0}
+          ref={el=>{cards.current[i]=el}} onInvalidCapture={e=>{e.currentTarget.open=true}}>
+          <summary><b>{prefix}· 주휴일 {w.holiday.slice(5).replace('-','/')}</b><strong>{preview.text}</strong></summary>
           <small>{w.weekStart} ~ {end} · 주 평균 {w.periodDays?Number((w.contractMinutes*7/60/w.periodDays).toFixed(3)):0}시간</small>
           <div className="holiday-fields">
-            <label>산정 기간 (일)<input type="number" min="7" max="28" required value={w.periodDays||''} onChange={e=>update(i,{periodDays:+e.target.value})}/></label>
-            <label>통상근로일 수 (일)<input type="number" min="1" max={w.periodDays} required={w.attendance==='ATTENDED'} value={w.ordinaryDays||''} onChange={e=>update(i,{ordinaryDays:+e.target.value})}/></label>
-            <label>기간 총 소정시간 (분)<input type="number" min="1" max="9600" required={w.attendance==='ATTENDED'} value={w.contractMinutes||''} onChange={e=>update(i,{contractMinutes:+e.target.value})}/><small>{duration(w.contractMinutes)}</small></label>
-            <label>통상시급 (원)<input type="number" min="1" required value={w.wage||''} onChange={e=>update(i,{wage:+e.target.value})}/></label>
+            <label>산정 기간 (일)<input aria-label={prefix+'산정 기간 (일)'} type="number" min="7" max="28" required value={w.periodDays||''} onChange={e=>update(i,{periodDays:+e.target.value})}/></label>
+            <label>통상근로일 수 (일)<input aria-label={prefix+'통상근로일 수 (일)'} type="number" min="1" max={w.periodDays} required={w.attendance==='ATTENDED'} value={w.ordinaryDays||''} onChange={e=>update(i,{ordinaryDays:+e.target.value})}/></label>
+            <label>기간 총 소정시간 (분)<input aria-label={prefix+'기간 총 소정시간 (분)'} type="number" min="1" max="9600" required={w.attendance==='ATTENDED'} value={w.contractMinutes||''} onChange={e=>update(i,{contractMinutes:+e.target.value})}/><small>{duration(w.contractMinutes)}</small></label>
+            <label>통상시급 (원)<input aria-label={prefix+'통상시급 (원)'} type="number" min="1" required value={w.wage||''} onChange={e=>update(i,{wage:+e.target.value})}/></label>
           </div>
-          <label>해당 주 근로관계·출근 확인<select value={w.attendance} onChange={e=>update(i,{attendance:e.target.value as HolidayInput['attendance']})}>
+          <label>해당 주 근로관계·출근 확인<select aria-label={prefix+'근로관계·출근 확인'} value={w.attendance} onChange={e=>update(i,{attendance:e.target.value as HolidayInput['attendance']})}>
             <option value="PENDING">확인 대기</option>
             <option value="ATTENDED" disabled={end>today}>1주 유지 · 개근</option>
             <option value="ABSENT" disabled={end>today}>1주 유지 · 결근 있음</option>
             <option value="NO_WEEK">1주 근로관계 미충족</option>
           </select></label>
-        </div>
+        </details>
       })}
       <strong>검토한 주휴수당 합계 {money(weeks.reduce((n,w)=>n+estimate(w).amount,0))}</strong>
       <label className="holiday-check"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>계약 조건과 출근 내역을 확인했습니다. 확인 대기 중인 주는 합계에서 제외됩니다.</label>
       {error && <p role="alert">{error}</p>}
-      <button className="operation-primary" disabled={!checked || weeks.some(w=>estimate(w).invalid)}>주휴 검토 저장</button>
+      {invalid>=0 && <button type="button" className="secondary" onClick={()=>jumpToWeek(invalid)}>{invalid+1}주차 시간·일수 확인하기</button>}
+      <button className="operation-primary" disabled={!checked || invalid>=0}>주휴 검토 저장</button>
     </fieldset>
   </form>
 }

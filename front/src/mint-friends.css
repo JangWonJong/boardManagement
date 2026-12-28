@@ -1,0 +1,62 @@
+.mint-friends {display:none}
+@media screen {
+  :root[data-theme=mint] .mint-friends {
+    display:block;position:absolute;right:1.2%;bottom:1%;height:42%;aspect-ratio:3/2;
+    padding:0;border:0;border-radius:22%;background:none;box-shadow:none;cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent
+  }
+  :root[data-theme=mint] .personal-heading .mint-friends {right:3px;height:46px;bottom:0}
+  @media (max-width:900px) {
+    :root[data-theme=mint] .personal-heading .mint-friends {top:32px;height:44px;right:0}
+    .personal-heading .mint-friends>span {inset:6px 0 0 9px}
+  }
+}
+.mint-friends:focus-visible {outline:3px solid #174d42;outline-offset:-2px}
+.mint-friends span {position:absolute;inset:0;pointer-events:none}
+.mint-friends>span {filter:drop-shadow(0 2px 1px #6e381138)}
+/* Split the transparent 3:2 artwork along the meeple's left arm. */
+.mint-friends .mint-die::before,.mint-friends .mint-meeple {
+  background:url(./cafe-mint.webp) center/contain no-repeat;
+  --arm:52.5% 41%,49% 47%,47.8% 51%,47.7% 55%,49% 58%,50.8% 60%,46.6% 72%
+}
+.mint-die {
+  transform-origin:29% 89%;
+  /* Complete the shaded edge that is normally behind the meeple's arm. */
+  background:linear-gradient(115deg,#438654,#14351f) 51% 50% / 7% 26% no-repeat;
+  clip-path:polygon(0 0,52% 0,52% 38%,52.6% 46%,52% 55%,50% 63%,46% 73%,42% 77%,42% 100%,0 100%)
+}
+.mint-die::before {
+  content:"";position:absolute;inset:0;
+  clip-path:polygon(0 0,52.5% 0,var(--arm),42% 77%,42% 100%,0 100%)
+}
+.mint-meeple {
+  clip-path:polygon(52.5% 0,var(--arm),42% 77%,42% 100%,100% 100%,100% 0);
+  transform-origin:72% 88%
+}
+.mint-friends svg {
+  position:absolute;left:44%;top:-12%;width:19%;height:auto;color:#ee6040;stroke:#fff8df;
+  opacity:0;animation:mint-heart 1s steps(1) both
+}
+@keyframes mint-heart {from {opacity:1} to {opacity:0}}
+@media (prefers-reduced-motion:no-preference) {
+  .mint-friends>span {transform-origin:50% 89%;animation:mint-sway 11s 2s infinite}
+  .mint-friends .greeting .mint-die {animation:mint-hop .52s ease-in-out;--tilt:-10deg}
+  .mint-friends .greeting .mint-meeple {animation:mint-hop .55s .14s ease-in-out;--tilt:10deg}
+  .mint-friends svg {animation:mint-love .92s ease-out both}
+}
+@keyframes mint-sway {
+  0%,7%,100% {transform:none}
+  2% {transform:rotate(-3deg)}
+  5% {transform:rotate(2deg)}
+}
+@keyframes mint-hop {
+  0%,100% {transform:none}
+  18% {transform:scale(1.04,.92)}
+  50% {transform:translateY(-23%) rotate(var(--tilt))}
+  83% {transform:scale(1.04,.94)}
+}
+@keyframes mint-love {
+  0% {opacity:0;transform:translateY(100%) scale(.4)}
+  32%,68% {opacity:1}
+  100% {opacity:0;transform:translateY(-105%) scale(1.15)}
+}

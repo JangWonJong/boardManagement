@@ -2,7 +2,7 @@ import { useFeedback } from '../Feedback'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Settings2, X } from 'lucide-react'
-import { Clocks, Quantity, TimeSwitch, useDirect } from '../InputOptions'
+import { Clocks, Quantity } from '../InputOptions'
 import { api, isDemo, shiftLength, useOperations, type ShiftPreset } from '../operations'
 import './shift-presets.css'
 
@@ -66,7 +66,6 @@ function PresetEditor({title, days, items, close}: {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const { refreshPresets } = useOperations()
-  const mode = useDirect('time')
   useEffect(() => {
     const node = dialog.current!
     node.showModal()
@@ -124,8 +123,7 @@ function PresetEditor({title, days, items, close}: {
         {weekdays.map((w,i) => <button key={w} type="button" aria-pressed={!!(draft.dayMask & (1<<i))}
           onClick={() => setDraft({...draft,dayMask:draft.dayMask ^ (1<<i)})}>{w}</button>)}
       </div> : <>
-        <TimeSwitch {...mode}/>
-        <div className="operation-fields clock-fields"><Clocks times={draft} direct={mode.direct} update={part => setDraft({...draft,...part})}/></div>
+        <div className="operation-fields clock-fields"><Clocks times={draft} update={part => setDraft({...draft,...part})}/></div>
         <Quantity value={draft.breakMinutes} change={breakMinutes => setDraft({...draft,breakMinutes})}/>
         {draft.start && draft.end && draft.end <= draft.start && <small>다음 날 퇴근으로 계산합니다.</small>}
       </>}

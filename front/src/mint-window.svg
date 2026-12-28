@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#96d7ce"/><stop offset=".67" stop-color="#f2f3d6"/><stop offset="1" stop-color="#ffdeb4"/>
+    </linearGradient>
+    <linearGradient id="wood" x2=".1" y2="1">
+      <stop stop-color="#ffe4b5"/><stop offset="1" stop-color="#e5a575"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="1" y2=".12">
+      <stop stop-color="#ad513c"/><stop offset=".42" stop-color="#ea8457"/><stop offset=".78" stop-color="#ffb174"/><stop offset="1" stop-color="#ce6041"/>
+    </linearGradient>
+    <linearGradient id="wall" x2=".8" y2="1">
+      <stop stop-color="#def1e6"/><stop offset="1" stop-color="#90cabb"/>
+    </linearGradient>
+    <pattern id="weave" width="7" height="7" patternUnits="userSpaceOnUse">
+      <path stroke="#ffdda5" stroke-width="1.4" d="m0 0 7 7M7 0 0 7"/>
+    </pattern>
+    <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="2" r=".7" fill="#16443e" opacity=".09"/>
+    </pattern>
+    <g id="pine">
+      <path fill="currentColor" d="M0 0q-6 14-12 23l5-1-10 17 6-2-11 20 19-2v12h6V55l19 2-11-20 6 2L7 22l5 1Z"/>
+      <path d="m0 9 2 43-17 2 8-5-2-2 8-10-8 2 8-13-4 1Z" fill="#d9f3d0" opacity=".25"/>
+    </g>
+    <g id="leaf">
+      <path fill="currentColor" d="M0 0C-4-26 16-46 53-44 49-10 32 3 0 0Z"/>
+      <path stroke="#dce7b3" stroke-width="1.6" opacity=".7" d="M-5 5Q15-17 43-36M12-11l3-14m8 5 14-1"/>
+    </g>
+    <g id="chair">
+      <path d="M0 143V70C0-17 135-17 135 70v73" stroke="#824e37" stroke-width="17"/>
+      <path d="M0 143V70C0-17 135-17 135 70v73" stroke="#d9935e" stroke-width="10"/>
+      <path fill="#bb754d" d="M12 123V68c0-71 111-71 111 0v55Z"/>
+      <path fill="url(#weave)" d="M12 123V68c0-71 111-71 111 0v55Z"/>
+    </g>
+    <g id="pawn">
+      <path fill="#123b34" opacity=".23" d="M-21 0Q-3-9 49 0 68 8 19 8-16 9-21 0"/>
+      <path d="M-23-3q0-4 9-14l6-16c-15-11-6-32 8-32 17 0 22 21 9 32l6 16q9 10 9 14v4c-3 9-44 9-47 0Z" fill="currentColor" stroke="#44382d" stroke-opacity=".3" stroke-width="1.6"/>
+      <path d="M6-63c10 10 5 24-5 27 5 7 8 11 7 21 6 3 10 8 6 19l9-3-2-8-8-10-5-16c14-12 6-27-2-30" fill="#133d37" opacity=".32"/>
+      <path d="M-10-50q0-7 7-9m-16 54 6-7m5-10 2-6" stroke="#fff6d5" stroke-width="3.5" stroke-linecap="round" opacity=".72"/>
+      <path d="M-22-3Q0 4 23-3M-11-32q10 4 22 0" stroke="#281c0c" opacity=".25" stroke-width="2.3"/>
+    </g>
+    <g id="die" stroke-linejoin="round">
+      <path fill="#fff7d9" stroke="#916446" stroke-width="1.5" d="m0 0 25-9 23 8v26l-22 11L1 27Z"/>
+      <path fill="#e6c89e" d="m26 9 21-9v25L26 35Z"/>
+      <path fill="#ffebc9" d="M1 1l25 8v26L1 27Z"/>
+      <g fill="#204d46">
+        <ellipse cx="24" cy="0" rx="4.4" ry="2.3" fill="#c85938"/>
+        <circle cx="7" cy="9" r="2.8"/><circle cx="19" cy="13" r="2.8"/>
+        <circle cx="7" cy="23" r="2.8"/><circle cx="19" cy="27" r="2.8"/><circle cx="13" cy="18" r="2.8"/>
+        <circle cx="32" cy="27" r="2.6"/><circle cx="37" cy="18" r="2.6"/><circle cx="42" cy="9" r="2.6"/>
+      </g>
+    </g>
+    <g id="tile">
+      <path d="M-34 0l17-10h34L34 0 17 10h-34Z" fill="currentColor" stroke="#fff1ca" stroke-width="2"/>
+      <circle r="3" transform="scale(1 .65)" fill="#fff4cc"/>
+    </g>
+  </defs>
+
+  <!-- Sunlit hills beyond the café windows -->
+  <path fill="url(#wall)" d="M0 0h800v320H0z"/>
+  <path fill="url(#sky)" d="M168 0h632v198H168z"/>
+  <circle cx="580" cy="87" r="47" fill="#fffae0" opacity=".45"/>
+  <circle cx="580" cy="87" r="38" fill="#fffbe3"/>
+  <path fill="#fffcee" opacity=".88" d="M240 66q5-10 27-8 12-28 36-11 11-2 15 9 36-3 40 10Zm373 19q11-10 27-7 21-32 44-10 23-6 35 12l27 5ZM473 43q3-7 17-6 9-18 27-7 9-2 17 7l27 6Z"/>
+  <path stroke="#35695d" stroke-width="2.2" stroke-linecap="round" d="M482 76q8-3 12 4 2-8 11-10m-42-13q5-1 9 4 2-6 8-7m37 42q6-3 11 2 1-6 8-7"/>
+  <path fill="#95ccbb" d="M168 128q94-83 189-24 60 36 132 4t112 14Q715 33 800 77v121H168Z"/>
+  <path fill="#629e91" d="M168 129q84-40 167-5t151 3q59-28 129 1 72-31 185-42v110H168Z"/>
+  <path fill="#ffe3ab" d="m418 136 145-13 63 10 72-7-12 12Z"/>
+  <path fill="#b3dfce" d="M256 133h505v45H256Z"/>
+  <path d="M421 143h104m20-5h52m-36 9h59m-89 8h47m33-14h11" stroke="#fffbdc" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#427f71" d="M168 127q140 2 210 21t174 22q76-46 248-57v96H168Z"/>
+  <g color="#427f71">
+    <use href="#pine" transform="translate(416 116) scale(.8)"/><use href="#pine" transform="translate(434 130) scale(.6)"/>
+    <use href="#pine" transform="translate(633 118) scale(.6)"/><use href="#pine" transform="translate(649 103) scale(.8)"/>
+    <use href="#pine" transform="translate(666 112) scale(.6)"/><use href="#pine" transform="translate(710 74)"/>
+  </g>
+  <g fill="#fff4d4">
+    <path d="M569 160v-19l15-12 18 13v18Z"/><path fill="#d6704a" d="M563 143l19-17h28l15 17h-26l-16-13-14 13Z"/>
+    <path d="M598 143h24v17h-24Z" fill="#e7bc89"/><path fill="#375d51" d="M581 149h6v11h-6zm23-2h5v6h-5zm9 0h5v6h-5z"/>
+  </g>
+  <use href="#pine" transform="translate(473 124) scale(.8)" color="#2a6357"/>
+  <use href="#pine" transform="translate(716 96) scale(1.25)" color="#265e54"/>
+  <path fill="#306d60" d="M165 140q116 8 225 27l122 16 54-27q50-1 131-14l103-25v93H165Z"/>
+  <path fill="#faffdb" opacity=".25" d="M270 0h67L206 183h-67Zm244 0h90L470 183h-89Zm113 0h13L506 183h-14Z"/>
+
+  <!-- Timber frames and pendant -->
+  <path stroke="#32665a" stroke-width="13" d="M168 0v185h632M318 0v185M446 0v185M672 0v185M756 0v185"/>
+  <path stroke="#659d82" stroke-width="3" d="M324 0v181M452 0v181M678 0v181M761 0v181"/>
+  <path fill="#254f44" d="M157 0h643v9H157zm0 184h643v16H157z"/>
+  <path fill="#c5ac73" d="M157 182h643v5H157z"/>
+  <path fill="#589888" d="M157 200h643v97H157z"/>
+  <path fill="none" stroke="#3d796a" stroke-width="3" d="M167 211h122v60H167zm137 0h122v60H304zm137 0h122v60H441zm137 0h122v60H578z"/>
+  <path stroke="#285649" stroke-width="4" d="M384 0v46"/>
+  <rect x="373" y="35" width="22" height="18" rx="4" fill="#93623b"/>
+  <path d="M371 48h26c5 26 48 21 54 52H317c4-29 46-28 54-52" fill="url(#shade)"/>
+  <ellipse cx="384" cy="101" rx="67" ry="9" stroke="#b75536" stroke-width="3" fill="#ffe6ae"/>
+  <path d="M371 101a13 13 0 0 0 26 0" fill="#fffbe3"/>
+  <path d="M397 101h52l97 129H240l80-129Z" fill="#fff1b4" opacity=".17"/>
+  <path d="M382 55c-5 18-41 21-45 34" stroke="#ffd493" stroke-width="4" opacity=".75"/>
+  <use href="#chair" transform="translate(231 123) rotate(-9)"/>
+  <use href="#chair" transform="translate(497 159) rotate(-5) scale(.84)"/>
+  <g transform="translate(689 196)">
+    <ellipse cx="0" cy="-3" rx="44" ry="8" fill="#153e38" opacity=".35"/>
+    <path d="M1-33q-10-77 35-120M3-26q-7-40-62-60m72 20q18-24 51-16" stroke="#225849" stroke-width="4"/>
+    <use href="#leaf" transform="translate(22 -136) rotate(-69) scale(.8)" color="#397660"/>
+    <use href="#leaf" transform="translate(26 -137) rotate(19) scale(.92)" color="#69975a"/>
+    <use href="#leaf" transform="translate(4 -101) rotate(-94)" color="#57945d"/>
+    <use href="#leaf" transform="translate(8 -98) rotate(17) scale(.88)" color="#235948"/>
+    <use href="#leaf" transform="translate(-30 -66) rotate(-95) scale(.84)" color="#205e54"/>
+    <use href="#leaf" transform="translate(-17 -58) rotate(-72) scale(1.05)" color="#7ca967"/>
+    <use href="#leaf" transform="translate(31 -78) rotate(51) scale(.97)" color="#87b16a"/>
+    <use href="#leaf" transform="translate(17 -59) rotate(37) scale(1.07)" color="#235f4b"/>
+    <path fill="#fdf0cd" d="M-36-48h72L27-6Q0 2-27-6Z"/>
+    <path fill="#cf9566" d="M-38-51h76v10h-76z"/>
+    <path d="M-21-41l4 36m8-36 2 37m15-37-2 37m15-37-4 36" stroke="#cf9566" stroke-width="3"/>
+  </g>
+
+  <!-- Game board, wooden pawns and dice -->
+  <ellipse cx="528" cy="307" rx="368" ry="92" fill="url(#wood)" stroke="#af7749" stroke-width="3"/>
+  <path stroke="#b56a41" stroke-width="2" opacity=".38" d="M218 277l146-34m-125 52 131-32m220 60 155-44m-4-44-65 17m22 58 97-29M297 311l43-12"/>
+  <path d="m285 269 195-38 184 49-182 43Z" fill="#934e30" opacity=".26"/>
+  <path fill="#754834" d="m294 261 177-39 183 44v8l-179 42-181-47Z"/>
+  <path fill="#356858" stroke="#ffebba" stroke-width="3" d="m294 260 177-39 183 44-179 42Z"/>
+  <path d="m322 260 149-32 155 37-151 35Z" stroke="#e5b970" stroke-width="2"/>
+  <g transform="translate(471 239) skewX(-5)">
+    <use href="#tile" color="#ecb866"/>
+    <use href="#tile" x="-51" y="10" color="#89c8a8"/><use href="#tile" x="51" y="10" color="#dd7852"/>
+    <use href="#tile" x="-102" y="20" color="#df7956"/><use href="#tile" y="20" color="#f8d997"/><use href="#tile" x="102" y="20" color="#8cc4a2"/>
+    <use href="#tile" x="-51" y="30" color="#efb65f"/><use href="#tile" x="51" y="30" color="#edb85c"/>
+    <use href="#tile" y="40" color="#e7835e"/>
+  </g>
+  <use href="#pawn" transform="translate(418 251) scale(.98)" color="#248978"/>
+  <use href="#pawn" transform="translate(552 260) scale(1.05)" color="#e8754c"/>
+  <style>#friends:target {display:none}</style>
+  <g id="friends">
+    <use href="#die" transform="translate(662 248) rotate(-10) scale(.98)"/>
+    <use href="#die" transform="translate(619 278) rotate(8) scale(.89)"/>
+  </g>
+  <use href="#leaf" transform="translate(809 38) rotate(-143) scale(1.34)" color="#377c64"/>
+  <use href="#leaf" transform="translate(805 18) rotate(-132) scale(1.02)" color="#285849"/>
+  <use href="#leaf" transform="translate(770 -10) rotate(172) scale(.81)" color="#296a57"/>
+  <path fill="url(#grain)" d="M0 0h800v320H0z"/>
+</svg>

@@ -1,14 +1,16 @@
 import {breakNotice} from '../checks'
 import { useFeedback } from '../Feedback'
-import { useDirect, TimeSwitch, Clocks, Quantity } from '../InputOptions'
+import { Clocks, Quantity } from '../InputOptions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, dateKey, shiftName, hours, money, paidMinutes, shiftLength, shiftPay, useOperations, type Shift } from '../operations'
 import { ShiftPresets, weekdays } from './ShiftPresets'
+import { useOwnerDrafts, useScheduleGroup } from '../OwnerDrafts'
+import { duration } from './PayStatement'
 
 type Times = Pick<Shift,'start'|'end'|'breakMinutes'>
 export type Weekly = Times & {weekday:number;staffId:number}
 export type Planned = Times & {staffId:number;date:string}
-export type Preview = { rows: Planned[]; note?: string; copy?: Shift }
+export type Preview = { rows: Planned[]; note?: string; copy?: Shift; excel?: boolean }
 
 export function generate(month:string, source:Weekly[] | Shift[], saved:Shift[], previous:boolean):Preview {
   const [y,m]=month.split('-').map(Number)
@@ -91,27 +93,31 @@ function CalendarImport({id,month,apply}:{id:number;month:string;apply:(rows:Wee
 
 export function PatternEditor({month,person,close}:{month:string;person:number;close:(text?:string)=>void}){
   const { ask } = useFeedback()
-  const modeTime=useDirect('time')
   const {staff}=useOperations()
-  const [id,setId]=useState(person||staff[0].id)
-  const [days,setDays]=useState<Weekly[]>([])
+  const {items}=useOwnerDrafts()
+  const [resume,setResume]=useState(()=>items.scheduleGroup as {id:number;days:Weekly[]}|undefined)
+  const [id,setId]=useState(resume?.id||person||staff[0]?.id)
+  const [days,setDays]=useState<Weekly[]>(resume?.days??[])
   const [savedCount,setSavedCount]=useState(0)
   const [imported,setImported]=useState(false)
   const [pending,setPending]=useState(true)
   const [error,setError]=useState('')
-  const [dirty,setDirty]=useState(false)
+  const [dirty,setDirty]=useState(!!resume)
+  useScheduleGroup(dirty?{mode:'pattern',id,days,month}:undefined)
+  const [retry,setRetry]=useState(0)
   useEffect(()=>{
     let active=true
     api<Weekly[]>('/patterns').then(all=>{
-      if(active) {const rows=all.filter(d=>d.staffId===id);setDays(rows);setSavedCount(rows.length);setPending(false)}
-    }).catch(()=>{if(active)setError('정기 근무를 불러오지 못했습니다. 다시 열어 주세요.')})
+      if(active) {const rows=all.filter(d=>d.staffId===id);if(!resume)setDays(rows);setSavedCount(rows.length);setPending(false)}
+    }).catch(()=>{if(active)setError('정기 근무를 불러오지 못했습니다.')})
     return ()=>{active=false}
-  },[id])
+  },[id,resume,retry])
   const change=(next:Weekly[])=>{setImported(false);setDays(next);setDirty(true);setError('')}
   const discard=()=>!dirty || ask({title:'수정을 그만둘까요?',detail:'변경한 요일과 시간이 저장되지 않습니다.',action:'저장 없이 이동',danger:true})
   async function save(e:FormEvent){
     e.preventDefault()
     if(pending || !dirty || (!days.length && !savedCount)) return
+    if(!staff.some(person=>person.id===id))return setError('등록된 직원을 다시 선택해 주세요.')
     if(days.some(d=>shiftLength(d.start,d.end)<=d.breakMinutes)) return setError('휴게시간은 근무시간보다 짧아야 합니다.')
     if(!days.length && !await ask({title:'정기 근무를 지울까요?',detail:'기존 일정은 유지됩니다.',action:'설정 삭제',danger:true})) return
     setPending(true)
@@ -121,13 +127,14 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
     }catch(err){setError(err instanceof Error?err.message:'저장 실패');setPending(false)}
   }
   return <section className="panel planner">
-    <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty} onClick={async ()=>{if(await discard())close()}}>닫기</button></div>
+    <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty&&!error} onClick={async ()=>{if(await discard())close()}}>닫기</button></div>
+    {pending && error && <button className="secondary" onClick={()=>{setError('');setRetry(n=>n+1)}}>정기 근무 다시 조회</button>}
     <p className="muted">매주 반복할 요일과 시간을 저장합니다. 기존 달력은 바뀌지 않으며, 저장 후 ‘근무표 만들기’에서 일정을 추가할 수 있어요.</p>
     <form className="operation-form" onSubmit={save}>
       <label>직원<select value={id} disabled={pending} onChange={async e=>{
         const nextId=Number(e.target.value)
         if(!await discard()) return
-        setDirty(false);setImported(false);setPending(true);setDays([]);setError('');setId(nextId)
+        setResume(undefined);setDirty(false);setImported(false);setPending(true);setDays([]);setError('');setId(nextId)
       }}>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       {pending && !dirty && <p role="status">{error || '정기 근무를 불러오는 중…'}</p>}
       {!pending && <div className="pattern-source">
@@ -147,7 +154,6 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
       <ShiftPresets kind="time" value={days.length && days.every(d=>d.start===days[0].start && d.end===days[0].end && d.breakMinutes===days[0].breakMinutes)
         ? {...days[0],breakMinutes:String(days[0].breakMinutes)} : undefined} disabled={pending || !days.length} hint="선택한 모든 요일에 적용한 후 각 요일을 따로 수정할 수 있어요."
         apply={hours => change(days.map(d => ({...d,...hours,breakMinutes:Number(hours.breakMinutes)})))}/>
-      <TimeSwitch {...modeTime}/>
       {weekdays.map((w,i)=>{
         const row=days.find(d=>d.weekday===i)
         const update=(v:Partial<Times>)=>change(days.map(d=>d.weekday===i?{...d,...v}:d))
@@ -155,7 +161,7 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
           <label className="operation-checkbox"><input type="checkbox" disabled={pending} checked={!!row}
             onChange={()=>change(row?days.filter(d=>d!==row):[...days,{...(days.at(-1)??{start:'18:00',end:'23:00',breakMinutes:0}),staffId:id,weekday:i}])}/>{w}요일</label>
           {row && <div className="planner-times">
-            <Clocks direct={modeTime.direct} times={row} update={update}/>
+            <Clocks compact times={row} update={update}/>
             <Quantity compact value={row.breakMinutes<0?'':String(row.breakMinutes)}
               change={v=>update({breakMinutes:v===''?-1:Number(v)})}/>
             <small className="check-note">{breakNotice(row)}</small>
@@ -171,11 +177,12 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
 
 export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;person:number;close:(message?:string)=>void}){
   const { ask } = useFeedback()
-  const modeTime=useDirect('time')
   const {staff,presets,mutate,loading}=useOperations()
-  const [employee,setEmployee]=useState(person)
-  const [selection,setSelection]=useState<number[]>([])
-  const [type,setType]=useState('')
+  const {items}=useOwnerDrafts()
+  const [resume]=useState(()=>items.scheduleGroup as {employee:number;selection:number[];type:string;time:Times}|undefined)
+  const [employee,setEmployee]=useState(resume?.employee??person)
+  const [selection,setSelection]=useState<number[]>(resume?.selection??[])
+  const [type,setType]=useState(resume?.type??'')
   const names=new Map(staff.map(p=>[p.id,p.name]))
   const forStaff=rows.filter(r=>!employee||r.staffId===employee)
   const signature=(r:Times)=>[r.start,r.end,r.breakMinutes].join('|')
@@ -190,44 +197,70 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
     const key=signature(r)
     const group=types.get(key)
     if(group) group.count++
-    else types.set(key,{example:r,label:'유형 미지정',count:1})
+    else {
+      const matching=saved.filter(p=>p.start===r.start && p.end===r.end)
+      const label=matching.length===1 ? matching[0].name+' 시간대 · 휴게 다름'
+        : matching.length ? '여러 유형과 시간 동일' : '유형 미지정'
+      types.set(key,{example:r,label,count:1})
+    }
   }
   const shown=forStaff.filter(r=>!type||signature(r)===type)
   const example=types.get(type)?.example
   const typeLabel=types.get(type)?.label??'전체 유형'
   const [error,setError]=useState('')
-  useEffect(()=>{setSelection([]);setType('');setError('')},[presets])
   const chosen=shown.filter(r=>selection.includes(r.id))
-  const [time,setTime]=useState<Times>(()=>rows[0]?timesOf(rows[0]):{start:'10:00',end:'15:00',breakMinutes:0})
+  const [time,setTime]=useState<Times>(()=>resume?.time??(rows[0]?timesOf(rows[0]):{start:'10:00',end:'15:00',breakMinutes:0}))
+  const modified=signature(time)!==signature(example??rows[0]??time)
+  const dirty=!!selection.length||modified
+  useScheduleGroup(dirty?{mode:'bulk',employee,selection,type,time,month}:undefined)
+  async function discard(){
+    return !dirty || !!await ask({title:'일괄 수정 내용을 지울까요?',detail:'선택한 근무 '+selection.length+'건과 입력값만 초기화돼요. 저장된 근무는 유지돼요.',action:'초안 삭제',cancel:'계속 수정',danger:true})
+  }
   function timesOf({start,end,breakMinutes}:Times){return {start,end,breakMinutes}}
-  function filterType(key:string){
+  async function filterType(key:string,nextEmployee=employee){
+    if(key===type && nextEmployee===employee)return
+    if(!await discard())return
+    setEmployee(nextEmployee)
     setType(key)
-    const match=types.get(key)?.example
+    const match=types.get(key)?.example??rows[0]
     if(match) setTime(timesOf(match))
     select([])
   }
   const select=(items:number[])=>{setError('');setSelection(items)}
-  const people=[...new Set(chosen.map(r=>names.get(r.staffId)))]
-  const dates=[...new Set(chosen.map(r=>Number(r.date.slice(-2))+'일'))]
-  const summary=people.slice(0,3).join(', ')+(people.length>3?' 외 '+(people.length-3)+'명':'')
+  const people=[...new Set(chosen.map(r=>r.staffId))]
+  const summary=people.slice(0,3).map(id=>names.get(id)).join(', ')+(people.length>3?' 외 '+(people.length-3)+'명':'')
   const changed=chosen.map(r=>({...r,...time}))
+  const beforeMinutes=chosen.reduce((n,r)=>n+paidMinutes(r),0)
+  const afterMinutes=changed.reduce((n,r)=>n+paidMinutes(r),0)
+  const beforePay=chosen.reduce((n,r)=>n+shiftPay(r),0)
+  const afterPay=changed.reduce((n,r)=>n+shiftPay(r),0)
+  const delta=afterPay-beforePay
+  const difference=(delta>0?'+':'')+money(delta)
+  const intervals=[...new Set(chosen.map(interval))]
+  const comparison=duration(beforeMinutes)+' → '+duration(afterMinutes)+'\n예상 기본급 '+money(beforePay)+' → '+money(afterPay)+' ('+difference+')'
   const invalid=time.breakMinutes<0 || !(shiftLength(time.start,time.end)>time.breakMinutes)
   async function submit(action:'UPDATE'|'DELETE'){
     if(!chosen.length || loading || chosen.length>300) return
     const verb=action==='DELETE'?'삭제':'시간 변경'
-    const scope=month+' · '+summary+'\n'+(example?typeLabel+' · '+interval(example):new Set(chosen.map(signature)).size+'개 시간대')+'\n'+dates.join(', ')
+    const byPerson=people.map(id=>{
+      const items=chosen.filter(r=>r.staffId===id)
+      const dates=[...new Set(items.map(r=>r.date))].sort().map(d=>Number(d.slice(-2))+'일')
+      return names.get(id)+' '+items.length+'건 · '+dates.join(', ')
+    })
+    const scope=month+' · '+people.length+'명\n'+(example?typeLabel+' · '+interval(example):new Set(chosen.map(signature)).size+'개 시간대')+'\n'+byPerson.join('\n')
     if(!await ask({title:'근무 '+chosen.length+'건 '+verb+'할까요?',action:verb,danger:action==='DELETE',
-      detail:scope+'\n\n'+(action==='DELETE'?'선택한 근무가 급여 집계에서 빠집니다. 근무 유형 설정은 유지되며 삭제한 일정은 복구할 수 없습니다.':interval(time)+'으로 일괄 변경합니다.')
+      detail:scope+'\n\n'+(action==='DELETE'?'선택한 근무가 급여 집계에서 빠집니다. 근무 유형 설정은 유지되며 삭제한 일정은 복구할 수 없습니다.':interval(time)+'으로 일괄 변경합니다.\n'+comparison)
     })) return
     const err=await mutate('/shifts/selection','POST',{action,rows:chosen,...(action==='UPDATE'?time:{})})
     if(err) setError(err)
     else close('근무 '+chosen.length+'건 '+verb+' 완료')
   }
   return <section className="panel planner">
-    <div className="line"><h3>{Number(month.slice(5))}월 근무 수정·삭제</h3><button className="secondary" disabled={loading} onClick={()=>close()}>닫기</button></div>
+    <div className="line"><h3>{Number(month.slice(5))}월 근무 수정·삭제</h3><button className="secondary" disabled={loading} onClick={async()=>{if(await discard())close()}}>닫기</button></div>
+    {selection.length!==chosen.length && <p role="alert">근무표가 바뀌어 일부 선택이 제외됐어요. 대상과 건수를 다시 확인하세요.</p>}
     <div className="bulk-scope">
       <label>직원
-        <select value={employee} disabled={loading} onChange={e=>{setEmployee(+e.target.value);filterType('')}}>
+        <select value={employee} disabled={loading} onChange={e=>void filterType('',+e.target.value)}>
           <option value={0}>전체 직원</option>
           {staff.filter(p=>rows.some(r=>r.staffId===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
@@ -243,7 +276,7 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
       </div>
       </div>
     </div>
-    <p className="muted">등록한 유형과 출퇴근·휴게시간이 일치하는 일정만 묶습니다. 유형이 없거나 여러 유형과 일치하면 ‘유형 미지정’으로 표시합니다.</p>
+    <p className="muted">출퇴근과 휴게시간이 모두 같은 근무만 묶어요. 휴게시간은 각 일정에 등록한 값으로 급여에 반영돼요.</p>
     <div className="bulk-selection">
       <label className="bulk-row"><input type="checkbox" disabled={!shown.length||loading}
         ref={node=>{if(node)node.indeterminate=chosen.length>0&&chosen.length<shown.length}}
@@ -266,19 +299,31 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
       <small>{interval(r)}</small>
     </label>)}</div>
     <p className="muted">변경 신청 이력이 있는 근무는 삭제할 수 없습니다. 승인 대기·승인 완료된 근무는 시간 변경도 제한됩니다.</p>
-    <details className="bulk-time" key={'time:'+employee+':'+type}>
+    <details className="bulk-time" open={!!resume} key={'time:'+employee+':'+type}>
       <summary>선택한 일정의 근무 유형·시간 변경</summary>
     <form className="operation-form" onSubmit={e=>{e.preventDefault();void submit('UPDATE')}}>
       <ShiftPresets kind="time" value={{...time,breakMinutes:String(time.breakMinutes)}}
         apply={hours => setTime({...hours,breakMinutes:Number(hours.breakMinutes)})}/>
-      <TimeSwitch {...modeTime}/>
       <div className="planner-times">
-        <Clocks direct={modeTime.direct} times={time} update={part=>setTime({...time,...part})}/>
+        <Clocks times={time} update={part=>setTime({...time,...part})}/>
         <Quantity compact value={time.breakMinutes<0?'':String(time.breakMinutes)}
           change={v=>setTime({...time,breakMinutes:v===''?-1:Number(v)})}/>
       </div>
       <small className="check-note">{breakNotice(time)}</small>
-      {chosen.length>0 && <p className="muted">{invalid?'시간과 휴게시간을 확인하세요.':'변경 후 '+hours(changed.reduce((n,r)=>n+paidMinutes(r),0))+' · 예상 기본급 '+money(changed.reduce((n,r)=>n+shiftPay(r),0))}</p>}
+      {chosen.length>0 && (invalid?<p role="alert">시간과 휴게시간을 확인하세요.</p>:
+        <section className="bulk-comparison" aria-label="일괄 변경 미리보기">
+          <h4>변경 미리보기 · {summary} · {chosen.length}건</h4>
+          <table><thead><tr><th>항목</th><th>변경 전</th><th>변경 후</th></tr></thead>
+            <tbody>
+              <tr><th>근무</th><td>{intervals.length===1?intervals[0]:intervals.length+'개 시간대'}</td><td>{interval(time)}</td></tr>
+              <tr><th>유급 시간</th><td>{duration(beforeMinutes)}</td><td>{duration(afterMinutes)}</td></tr>
+              <tr><th>기본급</th><td>{money(beforePay)}</td><td>{money(afterPay)}</td></tr>
+            </tbody>
+          </table>
+          <div aria-live="polite">예상 기본급 차액 <strong>{difference}</strong></div>
+          <small>현재 근무표의 시급 기준 · 주휴수당 제외</small>
+          {intervals.length>1 && <details><summary>기존 근무시간 모두 보기</summary>{intervals.map(v=><p key={v}>{v}</p>)}</details>}
+        </section>)}
       <div className="operation-actions">
         <button className="operation-primary" disabled={loading||!chosen.length||invalid||chosen.length>300}>{chosen.length ? '선택한 '+chosen.length+'건 시간 변경' : '근무시간 변경'}</button>
       </div>

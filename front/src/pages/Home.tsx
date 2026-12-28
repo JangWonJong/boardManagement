@@ -2,9 +2,10 @@ import { MessageSquarePlus, CalendarDays, ChevronRight, Coins, Users, Clock3 } f
 import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { api, storeToday, holidayPay, needsReview, isDemo, money, useOperations, type PayrollRow } from '../operations'
-import { WorkChanges } from '../WorkChanges'
+import { ChangeReview } from '../ChangeReview'
 import {Loading} from '../Loading'
 import { DayTrack } from './DayTrack'
+import { MintFriends } from '../MintFriends'
 import { rateNotice,breakNotice } from '../checks'
 import { duration } from './PayStatement'
 import { HomeSalesTrend } from './SalesTrend'
@@ -25,6 +26,15 @@ export function Home(){
   const today=storeToday()
   const month=today.slice(0,7)
   const [payroll,setPayroll]=useState<PayrollRow[]|null>()
+  const [openPosts,setOpenPosts]=useState<number>()
+  useEffect(()=>{
+    if(isDemo)return
+    let active=true
+    api<{status:string}[]>('/suggestions')
+      .then(posts=>{if(active)setOpenPosts(posts.filter(p=>p.status==='OPEN').length)})
+      .catch(()=>{if(active)setOpenPosts(undefined)})
+    return ()=>{active=false}
+  },[])
   useEffect(()=>{
     let active=true
     setPayroll(undefined)
@@ -38,7 +48,11 @@ export function Home(){
   const warnings=staff.filter(p=>rateNotice(p,history,today))
   const breaks=shifts.filter(s=>s.date.startsWith(month)&&breakNotice(s)).sort((a,b)=>a.date.localeCompare(b.date))
   return <div className="daily">
-    <header className="cafe-hero"><h2>매장 <span>한눈에 보기</span></h2><p>{now.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'long'})}</p></header>
+    <header className="cafe-hero">
+      <h2>매장 <span>한눈에 보기</span></h2>
+      <p>{now.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',weekday:'long'})}</p>
+      <MintFriends/>
+    </header>
     <div className="daily-overview">
     <section className="today-track">
       <div className="line"><h3>오늘 근무 일정 <small>근무표 기준</small></h3><Link to={'/schedule?date='+today}>근무표 보기 <ChevronRight/></Link></div>
@@ -47,10 +61,10 @@ export function Home(){
     </section>
     <div className="daily-columns">
       <section><h3>확인이 필요한 항목</h3>
-        {!isDemo && <WorkChanges refresh={refresh}/>}
-        <Link className="task" to="/pay"><Coins/>주휴수당 검토<b>{pending===undefined?'—':pending+'명'}</b><ChevronRight/></Link>
+        {!isDemo && <ChangeReview/>}
+        <Link className="task" to="/pay"><Coins/>주휴수당 검토<b data-empty={pending===0}>{pending===undefined?'—':pending+'명'}</b><ChevronRight/></Link>
         <details className="inbox">
-          <summary className="task"><Clock3/>이달 휴게시간 확인<b>{breaks.length}건</b><ChevronRight/></summary>
+          <summary className="task"><Clock3/>이달 휴게시간 확인<b data-empty={!breaks.length}>{breaks.length}건</b><ChevronRight/></summary>
           <div className="check-list">
             {!breaks.length && <p>확인할 근무가 없습니다.</p>}
             {breaks.map(s=><Link key={s.id} to={'/schedule?date='+s.date+'&staff='+s.staffId}>
@@ -59,12 +73,13 @@ export function Home(){
             </Link>)}
           </div>
         </details>
-        <Link className="task" to="/staff"><Users/>올해·내년 시급 확인<b>{warnings.length}명</b><ChevronRight/></Link>
+        <Link className="task" to="/staff"><Users/>올해·내년 시급 확인<b data-empty={!warnings.length}>{warnings.length}명</b><ChevronRight/></Link>
+        {!isDemo && <Link className="task" to="/suggestions?status=OPEN"><MessageSquarePlus/>접수된 건의<b data-empty={!openPosts}>{openPosts===undefined?'—':openPosts+'건'}</b><ChevronRight/></Link>}
       </section>
       <section>
         <div className="line"><h3>이번 달 예상 급여</h3><Link to="/pay">급여 보기 <ChevronRight/></Link></div>
         {payroll?<><div className="salary-graph">
-          <div className="ring" data-filled={total>0} aria-hidden="true" style={{background:total?'conic-gradient(#d69943 '+allowance*100/total+'%, #21533f 0)':'#dadbd0'}}><Coins/></div>
+          <div className="ring" data-filled={total>0} aria-hidden="true" style={{background:total?'conic-gradient(var(--holiday-color) '+allowance*100/total+'%, var(--base-color) 0)':'var(--line)'}}><Coins/></div>
           <div><strong>{money(total)}</strong><p>기본급 <b>{money(total-allowance)}</b></p><p>주휴수당 <b>{money(allowance)}</b></p></div>
         </div><p className="muted">총 {duration(payroll.reduce((n,r)=>n+r.minutes,0))}{pending?' · 검토 전 주휴수당 제외':''}</p></>:payroll===null?<button className="secondary" onClick={()=>void refresh()}>급여 다시 불러오기</button>:<Loading compact label="급여 집계 중"/>}
       </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { shiftLength, shiftName, useOperations, type Shift } from '../operations'
+import { isDemo, shiftLength, shiftName, useOperations, type Shift } from '../operations'
+import { Link } from 'react-router-dom'
 
 const minute = (s:string) => Number(s.slice(0,2))*60 + Number(s.slice(3,5))
 const tick = (n:number) => n===1440?'24:00':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
@@ -13,7 +14,10 @@ export function DayTrack({day,rows,now,onPick,week=false,isNew}:{isNew?:(id:numb
     const end=start+shiftLength(s.start,s.end)
     return {s,start:Math.max(0,start),end:Math.min(1440,end),lane:0}
   }).filter(v=>v.end>0).sort((a,b)=>a.start-b.start)
-  if(!slots.length) return <p className="muted">{week?'일정 없음':'오늘 등록된 근무가 없습니다.'}</p>
+  if(!slots.length) return week?<p className="muted">일정 없음</p>:<p className="muted empty-day">
+    오늘 등록된 근무가 없습니다.
+    {!isDemo && <Link to={staff.length?'/schedule?add=1&date='+day:'/staff'}>{staff.length?'오늘 근무 추가':'직원 등록'}</Link>}
+  </p>
   const lanes:number[]=[]
   for(const v of slots){
     const available=lanes.findIndex(n=>n<=v.start)

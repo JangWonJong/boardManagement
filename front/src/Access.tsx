@@ -2,17 +2,19 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Suggestions } from './pages/Suggestions'
 import { useFeedback } from './Feedback'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { MessageSquarePlus, ChevronLeft, ChevronRight, Dice5 } from 'lucide-react'
+import { Eye, EyeOff, MessageSquarePlus, ChevronLeft, ChevronRight, Dice5, House, CalendarDays, Coins, MessageSquareText } from 'lucide-react'
 import { api, dateKey, storeToday, holidayPay, needsReview, isDemo, money, rosterFilterKey, setCsrf, type PayrollRow, type ShiftPreset } from './operations'
 import './access.css'
 import {MonthPicker} from './MonthPicker'
 import {Loading} from './Loading'
-import { PersonalSchedule } from './PersonalSchedule'
 import { duration, PayStatement } from './pages/PayStatement'
-import { WorkChanges } from './WorkChanges'
+import { EmployeeShifts } from './WorkChanges'
+import { OwnerDrafts, clearOwnerDrafts, useOwnerDrafts } from './OwnerDrafts'
+import { ThemeButton } from './Theme'
+import { MintFriends } from './MintFriends'
 
 type Role = 'OWNER' | 'EMPLOYEE' | 'DEVELOPER'
-type Session = { role: Role | null; csrf: string; initialPassword?: boolean }
+type Session = { username?:string; role: Role | null; csrf: string; initialPassword?: boolean }
 const demoKey = 'cafe.demo.role'
 const base = import.meta.env.BASE_URL
 
@@ -26,11 +28,16 @@ async function session(): Promise<Session> {
 }
 
 export function AccountBar({ employee = false, developer = false }) {
-  const { toast } = useFeedback()
+  const { toast,ask } = useFeedback()
+  const {items}=useOwnerDrafts()
   async function logout() {
+    if(Object.keys(items).length && !await ask({title:'임시 내용을 지우고 로그아웃할까요?',
+      detail:'이 탭에서 임시 보관 중인 초안이 모두 삭제돼요. 서버에 저장한 기록은 유지됩니다.',
+      action:'삭제 후 로그아웃',cancel:'돌아가기',danger:true}))return
     try {
       if (isDemo) sessionStorage.removeItem(demoKey)
       else await api('/logout', 'POST')
+      clearOwnerDrafts()
       sessionStorage.removeItem(rosterFilterKey)
       location.replace(base)
     } catch { toast('로그아웃에 실패했습니다. 연결을 확인해 주세요.',true) }
@@ -50,6 +57,7 @@ export function Access({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     session().then(data => {
+      if(data.role!=='OWNER' && data.role!=='EMPLOYEE')clearOwnerDrafts()
       if (isDemo && data.role === 'EMPLOYEE') location.replace('/staff-demo/')
       else setCurrent(data)
     }).catch(() => setError('저장 서버에 연결할 수 없습니다. 연결 후 새로고침해 주세요.'))
@@ -96,22 +104,42 @@ export function Access({ children }: { children: ReactNode }) {
         <PasswordSettings initial={false} developer/>
         <AccountBar developer/>
       </div>
+      <ThemeButton/>
       <Suggestions developer/>
     </main>
   }
-  if (current?.role === 'OWNER') return <>{children}</>
-  if (current?.role === 'EMPLOYEE' && pathname === '/suggestions') return <main className="personal"><Suggestions employee /></main>
-  if (current?.role === 'EMPLOYEE') return <EmployeeHome initialPassword={!!current.initialPassword} />
+  if (current?.role === 'OWNER') return <OwnerDrafts owner={current.username ?? ''}>{children}</OwnerDrafts>
+  if (current?.role === 'EMPLOYEE') return <OwnerDrafts owner={current.username?'employee:'+current.username:''}>
+    {pathname === '/suggestions' ? <main className="personal"><Suggestions employee /></main>
+      : <EmployeeHome initialPassword={!!current.initialPassword} />}
+  </OwnerDrafts>
   return <main className="access-page"><form className="access-card" onSubmit={login}>
-    <Dice5 size={38} color="#18634e" />
+    <Dice5 size={38} color="var(--pine)" />
+    <ThemeButton/>
     <h1>보드게임 카페</h1>
     <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '직원은 등록된 이름을 아이디로 사용하세요.'}</p>
     <label>아이디<input disabled={!current} name="username" autoComplete="username" required /></label>
-    <label>비밀번호<input disabled={!current} name="password" type="password" autoComplete="current-password" required /></label>
+    <PasswordField label="비밀번호" name="password" disabled={!current}/>
     {error && <p role="alert">{error}</p>}
-    <button disabled={!current || busy}>{busy ? '확인 중…' : '로그인'}</button>
+    {current ? <button disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
+      : <button type="button" onClick={()=>location.reload()}>다시 연결</button>}
+    {!isDemo && <small className="account-help">직원 계정으로 로그인하기 어렵다면 사장님께 문의해 주세요.</small>}
     {isDemo && <aside>공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
   </form></main>
+}
+
+function PasswordField({label,name,disabled}:{label:string;name:string;disabled?:boolean}){
+  const [shown,setShown]=useState(false)
+  const Icon=shown?EyeOff:Eye
+  return <div className="secret-field">
+    <label htmlFor={name}>{label}</label>
+    <div>
+      <input id={name} name={name} type={shown?'text':'password'} disabled={disabled} required
+        autoComplete={name==='newPassword'||name==='confirmPassword'?'new-password':'current-password'}
+        minLength={name==='newPassword'?8:undefined} maxLength={name==='newPassword'?72:undefined}/>
+      <button type="button" disabled={disabled} aria-label={label+' 보기'} aria-pressed={shown} onClick={()=>setShown(!shown)}><Icon size={18}/></button>
+    </div>
+  </div>
 }
 
 function PasswordSettings({ initial, owner=false, developer=false }: { initial: boolean; owner?: boolean; developer?: boolean }) {
@@ -142,16 +170,48 @@ function PasswordSettings({ initial, owner=false, developer=false }: { initial: 
     <button type="button" aria-expanded={open} disabled={busy} onClick={() => { setOpen(!open); setMessage('') }}>{open ? '취소' : '비밀번호 변경'}</button>
     {open && <form onSubmit={change}>
       {owner && <strong>사장님 비밀번호 변경</strong>}
-      <label>현재 비밀번호<input name="currentPassword" autoComplete="current-password" type="password" required /></label>
-      <label>새 비밀번호 (8자 이상)<input name="newPassword" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
-      <label>새 비밀번호 확인<input name="confirmPassword" autoComplete="new-password" type="password" required /></label>
+      <PasswordField name="currentPassword" label="현재 비밀번호"/>
+      <PasswordField name="newPassword" label="새 비밀번호 (8자 이상)"/>
+      <PasswordField name="confirmPassword" label="새 비밀번호 확인"/>
       <button disabled={busy}>{busy ? '저장 중…' : '변경 저장'}</button>
     </form>}
     {message && <p role="status">{message}</p>}
   </div>
 }
 
+const sections=[
+  ['홈','employee-start',House],['내 근무','my-roster',CalendarDays],
+  ['내 급여','my-earnings',Coins],['내 요청','shift-request',MessageSquareText],
+] as const
+
+function EmployeeNav(){
+  const [current,setCurrent]=useState('employee-start')
+  useEffect(()=>{
+    function update(){
+      if(!window.matchMedia('(max-width:900px)').matches)return
+      const targets=sections.map(([,id])=>({id,y:document.getElementById(id)?.getBoundingClientRect().top ?? Infinity}))
+      const last=window.scrollY>0 && window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2
+      setCurrent(last?'shift-request':targets.filter(t=>t.y<90).sort((a,b)=>b.y-a.y)[0]?.id ?? 'employee-start')
+    }
+    update()
+    window.addEventListener('scroll',update,{passive:true})
+    window.addEventListener('resize',update)
+    return ()=>{
+      window.removeEventListener('scroll',update)
+      window.removeEventListener('resize',update)
+    }
+  },[])
+  return <nav className="employee-nav" aria-label="직원 바로가기">{sections.map(([label,id,Icon])=>
+    <button key={id} aria-current={current===id?'location':undefined} onClick={()=>{
+      const section=document.getElementById(id)
+      section?.focus({preventScroll:true})
+      section?.scrollIntoView({block:'start'})
+    }}><Icon size={20}/>{label}</button>
+  )}</nav>
+}
+
 function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
+  const [pending,setPending]=useState<{count:number;open:()=>void}>()
   const [revision, setRevision] = useState(0)
   const [month, setMonth] = useState(storeToday().slice(0, 7))
   const [statement,setStatement] = useState<{row:PayrollRow;presets?:ShiftPreset[];closedAt:string|null;month:string}>()
@@ -172,14 +232,15 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
     setMonth(dateKey(new Date(year, n - 1 + delta, 1)).slice(0,7))
   }
 
-  return <main className="personal">
+  return <main className="personal employee-home" id="employee-start" tabIndex={-1}>
     <div className="personal-tools">
       <PasswordSettings initial={initialPassword} />
       <AccountBar employee />
     </div>
-    <Link className="suggest-link" to="/suggestions"><MessageSquarePlus size={17}/>건의 게시판</Link>
+    <div className="line employee-links"><Link className="suggest-link" to="/suggestions"><MessageSquarePlus size={17}/>건의 게시판</Link><ThemeButton/></div>
     <div className="personal-heading">
       <h1>{row ? row.person.name+'님의 근무와 급여' : '내 근무와 급여'}</h1>
+      <MintFriends/>
       <div className="personal-month">
         <button aria-label="이전 달" onClick={() => moveMonth(-1)}><ChevronLeft size={18}/></button>
         <MonthPicker label="조회 월" value={month} onChange={setMonth}/>
@@ -190,7 +251,7 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
     {error && <p role="alert">근무 내역을 불러올 수 없습니다. <button onClick={() => setRevision(v => v+1)}>다시 시도</button></p>}
     {!error && !row && <Loading label="근무 내역 불러오는 중"/>}
     {row && <div className="personal-grid">
-      <section className="my-pay">
+      <section className="my-pay" id="my-earnings" tabIndex={-1}>
         <div>
           <span>{Number(month.slice(5))}월 {closedAt?'확정':'예상'} 급여</span>
           <h2>{money(row.pay)}</h2>
@@ -201,10 +262,13 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
           <div><dt>근무일 수</dt><dd>{new Set(row.entries.map(s => s.date)).size}일</dd></div>
           <div><dt>총 근무시간</dt><dd>{duration(row.minutes)}</dd></div>
         </dl>
+        {!!pending?.count && <button type="button" className="pending-link" onClick={pending.open}>
+          승인 대기 {pending.count}건 <ChevronRight size={16}/></button>}
         {(!!row.entries.length || row.pay>0) && <PayStatement row={row} month={month} closedAt={closedAt}/>}
       </section>
-      <PersonalSchedule key={month} month={month} presets={statement?.presets} entries={row.entries}/>
-      <WorkChanges key={month} closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />
+      <EmployeeShifts key={month} month={month} presets={statement?.presets} onPending={setPending}
+        closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />
+      <EmployeeNav/>
     </div>}
   </main>
 }

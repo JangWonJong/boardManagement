@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react'
+import { DraftNotice, useDraftGuard, useOwnerDrafts } from '../OwnerDrafts'
 import { Mail, Search, ChevronDown, ChevronLeft, MessageSquarePlus, Plus, RefreshCw } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useFeedback } from '../Feedback'
@@ -31,18 +32,33 @@ export function Suggestions({ employee = false, developer = false }: { employee?
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<Category | 'ALL'>('ALL')
   const linkedId = Number(params.get('post')) || undefined
-  const { toast } = useFeedback()
+  const { toast,ask } = useFeedback()
+  const {items,put}=useOwnerDrafts()
+  const draft=items.suggestion as {title:string;body:string;category:Category}|undefined
   const [posts, setPosts] = useState<Post[]>([])
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [filter, setFilter] = useState<Status | 'ALL'>('ALL')
+  const [filter, setFilter] = useState<Status | 'ALL'>(!linkedId && params.get('status')==='OPEN'?'OPEN':'ALL')
   const [expanded, setExpanded] = useState<number | undefined>(linkedId)
-  const [writing, setWriting] = useState(false)
+  const [writing, setWriting] = useState(!!draft)
   const [saving, setSaving] = useState(false)
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [category, setCategory] = useState<Category>('IMPROVEMENT')
+  const [title, setTitle] = useState(draft?.title??'')
+  const [body, setBody] = useState(draft?.body??'')
+  const [category, setCategory] = useState<Category>(draft?.category??'IMPROVEMENT')
+  const dirty=!!(title||body||category!=='IMPROVEMENT')
+  const [failed,setFailed]=useState(false)
+  useDraftGuard('건의 작성',dirty,saving)
+  useLayoutEffect(()=>{
+    if(!developer)put('suggestion',dirty?{title,body,category}:undefined)
+  },[developer,put,dirty,title,body,category])
+  function reset(){
+    setWriting(false)
+    setTitle('')
+    setBody('')
+    setCategory('IMPROVEMENT')
+    setFailed(false)
+  }
 
   function refresh() {
     setLoading(true)
@@ -71,7 +87,7 @@ export function Suggestions({ employee = false, developer = false }: { employee?
   }, [linkedId, loading, error])
 
   function clearLink() {
-    if (linkedId) setParams({}, { replace:true })
+    if (linkedId || params.has('status')) setParams({}, { replace:true })
   }
 
   async function submit(event: FormEvent) {
@@ -80,17 +96,15 @@ export function Suggestions({ employee = false, developer = false }: { employee?
     setSaving(true)
     try {
       const id = await api<number>('/suggestions', 'POST', { title: title.trim(), body: body.trim(), category })
-      setWriting(false)
-      setTitle('')
-      setBody('')
-      setCategory('IMPROVEMENT')
+      reset()
       setFilter('ALL')
       clearLink()
       setExpanded(id)
       toast('건의를 등록했어요.')
       refresh()
     } catch {
-      toast('등록하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.', true)
+      setFailed(true)
+      refresh()
     } finally { setSaving(false) }
   }
 
@@ -100,7 +114,7 @@ export function Suggestions({ employee = false, developer = false }: { employee?
     try {
       await api('/suggestions/' + post.id + '/status', 'POST', { previous: post.status, status })
       setPosts(items => items.map(item => item.id === post.id ? { ...item, status } : item))
-      toast('처리 상태 변경 · ' + statuses[status])
+      toast(post.title+' · '+statuses[status]+' 상태로 변경했어요.')
     } catch {
       toast('상태를 바꾸지 못했어요. 최신 내용을 확인해 주세요.', true)
       refresh()
@@ -133,10 +147,11 @@ export function Suggestions({ employee = false, developer = false }: { employee?
     </> : <div className="suggest-intro">
       <p>{employee ? '내가 올린 건의와 처리 상태를 확인하세요. 사장님과 개발자가 함께 확인해요.' : '직원과 사장님이 올린 건의를 모아 보고 처리 상태를 바꿀 수 있어요.'}</p>
       <button type="button" className="suggest-primary" aria-expanded={writing} onClick={() => setWriting(!writing)}>
-        {!writing && <Plus size={17}/>}{writing ? '작성 접기' : '건의 쓰기'}
+        {!writing && <Plus size={17}/>}{writing ? '작성 접기' : dirty?'이어서 작성':'건의 쓰기'}
       </button>
     </div>}
-    {writing && <form className="suggest-form panel" onSubmit={submit}>
+    {writing && <form className="suggest-form panel" onSubmit={submit} inert={saving}>
+      {dirty && <DraftNotice/>}
       <label>분류<select value={category} onChange={e => setCategory(e.target.value as Category)}>
         {Object.entries(categories).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </select></label>
@@ -144,8 +159,12 @@ export function Suggestions({ employee = false, developer = false }: { employee?
         placeholder="예) 근무표에서 주말이 더 잘 보이면 좋겠어요"/></label>
       <label>내용<textarea required maxLength={1500} rows={5} value={body} onChange={e => setBody(e.target.value)}
         placeholder="어떤 화면에서 무엇이 불편했나요? 사장님과 개발자가 확인하니 개인정보나 비밀번호는 적지 마세요."/></label>
+      {failed && <p role="alert">등록 결과를 확인할 수 없어요. 중복 등록을 피하려면 아래 목록을 먼저 확인해 주세요. 입력 내용은 유지돼요.</p>}
       <div><small>{body.length} / 1,500자</small>
-        <button className="suggest-primary" disabled={saving || !title.trim() || !body.trim()}>건의 등록</button>
+        {dirty && <button className="secondary" type="button" onClick={async()=>{
+          if(await ask({title:'작성 중인 건의를 지울까요?',detail:'이 탭에 임시 보관한 내용이 삭제돼요.',action:'초안 삭제',danger:true}))reset()
+        }}>초안 삭제</button>}
+        <button className="suggest-primary" disabled={saving || !title.trim() || !body.trim() || (failed && loading)}>{failed?'등록 다시 시도':'건의 등록'}</button>
       </div>
     </form>}
     <div className="suggest-filters" role="group" aria-label="처리 상태별 보기">
