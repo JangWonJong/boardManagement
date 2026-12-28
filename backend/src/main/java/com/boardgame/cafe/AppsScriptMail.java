@@ -10,6 +10,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 class AppsScriptMail {
+    private static final Logger log = LoggerFactory.getLogger(AppsScriptMail.class);
     enum Result { SENT, RETRY, FAILED }
     private final String key;
     private final URI endpoint;
@@ -56,14 +59,26 @@ class AppsScriptMail {
             if (response.statusCode()==302 || response.statusCode()==303) {
                 URI target = URI.create(response.headers().firstValue("location").orElse(""));
                 if (!"https".equals(target.getScheme()) || !"script.googleusercontent.com".equals(target.getHost())
-                        || target.getUserInfo()!=null || target.getPort()!=-1) return Result.FAILED;
+                        || target.getUserInfo()!=null || target.getPort()!=-1) {
+                    log.warn("Mail response redirect refused (Google sign-in required: {})",
+                        "accounts.google.com".equals(target.getHost()));
+                    return Result.FAILED;
+                }
                 response = client.send(HttpRequest.newBuilder(target).timeout(Duration.ofSeconds(8)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             }
             int status = response.statusCode();
             if (status==200 && response.body().strip().equals("sent:"+job.key())) return Result.SENT;
+            // Never log request data, the one-use redirect URL or arbitrary response content.
+            String reason = switch (response.body().strip()) {
+                case "denied" -> "denied";
+                case "quota" -> "quota";
+                case "retry" -> "retry";
+                default -> "unexpected";
+            };
+            log.warn("Mail response HTTP {} ({})", status, reason);
             return status==408 || status==429 || status>=500 ||
-                (status==200 && response.body().strip().equals("retry")) ? Result.RETRY : Result.FAILED;
+                (status==200 && reason.equals("retry")) ? Result.RETRY : Result.FAILED;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return Result.RETRY;

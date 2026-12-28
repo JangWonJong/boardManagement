@@ -163,6 +163,9 @@ try {
     for (let i=0;i<120 && (await developer('/developer/mail')).pending;i++) await wait(100)
     assert.deepEqual(await developer('/developer/mail'),{configured:true,pending:0,failed:1,sent:1})
     assert.equal(mailRequests.length,3)
+    assert.match(logs, /Mail response HTTP 401 \(unexpected\)/)
+    assert.match(logs, /Mail response HTTP 503 \(unexpected\)/)
+    for (const {message} of mailRequests) assert.ok(!logs.includes(message.signature))
     const ideas = mailRequests.filter(r=>r.message.message.includes('|IDEA|'))
     assert.equal(ideas.length,2)
     assert.equal(ideas[0].key,ideas[1].key)
@@ -245,7 +248,11 @@ try {
   await owner('/shifts',409,{...plan,date:'2025-02-01',start:'00:00',end:'01:00'})
   await payroll(420,84000,night.id)
   await stop()
+  process.env.BOARDGAME_DEVELOPER_ID='bad-config-test'
+  process.env.BOARDGAME_DEVELOPER_PASSWORD='too-short'
   await start()
+  await login('bad-config-test','too-short',401)
+  assert.match(logs, /Developer provisioning skipped/)
   emp=await login('a')
   owner=await login('boss')
   await payroll(420,84000,night.id)
