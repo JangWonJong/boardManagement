@@ -15,6 +15,7 @@ import './paper.css'
 import {useEffect,useLayoutEffect,useRef} from 'react'
 import {Loading} from './Loading'
 import {Preferences} from './pages/Preferences'
+import {Activity} from './pages/Activity'
 import { Access } from './Access'
 import './finish.css'
 import { Suggestions } from './pages/Suggestions'
@@ -22,6 +23,8 @@ import { ThemeButton, ThemeProvider } from './Theme'
 import './theme.css'
 import './ux.css'
 import { useMobileInput } from './useMobileInput'
+import { registerCafeApp } from './HomeScreen'
+import './home-screen.css'
 
 const primaryTabs = [
   { path: '/', label: '홈', title: '홈', Icon: House, Page: Home },
@@ -100,9 +103,11 @@ const router = createBrowserRouter(createRoutesFromElements(
   <Route element={<Application/>}>
     <Route element={<ManagerLayout />}>
       {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
+      {!isDemo && <Route path="/activity" element={<Activity/>}/>}
       <Route path="*" element={<Navigate replace to="/" />} />
     </Route>
   </Route>
 ), {basename:import.meta.env.BASE_URL})
 
 createRoot(document.getElementById('root')!).render(<ThemeProvider><RouterProvider router={router}/></ThemeProvider>)
+if (!isDemo) registerCafeApp()

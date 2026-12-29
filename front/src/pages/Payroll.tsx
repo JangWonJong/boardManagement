@@ -171,6 +171,7 @@ export function Payroll() {
       </p>}
       <div className="paper-tools">
         <Link to={'/schedule?date='+month+'-01'}>근무표 확인</Link>
+        {!isDemo && <Link to={'/activity?month='+month+(target?'&staff='+Number(target):'')}>변경 이력</Link>}
         <button className="secondary" disabled={!ready} onClick={exportCsv}><Download size={16}/> 급여표 다운로드</button>
       </div>
       {!isDemo && ready && <ol className="pay-steps">

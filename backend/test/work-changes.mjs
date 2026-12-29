@@ -138,6 +138,24 @@ try {
     assert.equal((await emp(board))[0].status,'REVIEWING')
     await owner(statusPath,204,{previous:'REVIEWING',status:'DONE'})
     const developer = await login('test-developer',devPassword)
+    const health='/developer/health'
+    await emp(health,403)
+    await owner(health,403)
+    await developer('/activity?month=2025-01',403)
+    await developer('/staff/1/reset-password',403,{name:'A'})
+    assert.equal((await developer(health)).failures,0)
+    // Fail one read in this disposable test schema only.
+    await db.query('ALTER VIEW store_activity RENAME TO unavailable_activity')
+    try {
+      await owner('/activity?month=2025-01&private=omit-this',500)
+    } finally {
+      await db.query('ALTER VIEW unavailable_activity RENAME TO store_activity')
+    }
+    const stats=await developer(health)
+    assert.equal(stats.failures,1)
+    assert.equal(stats.recent[0].area,'activity')
+    assert.ok(!JSON.stringify(stats).includes('omit-this'))
+    console.log('PASS developer-only 5xx monitoring and redaction')
     assert.equal((await developer('/session')).role,'DEVELOPER')
     for (const path of ['/staff','/shifts','/payroll?month=2025-01','/me/payroll?month=2025-01','/staff-history']) {
       await developer(path,403)
@@ -246,6 +264,10 @@ try {
   assert.deepEqual(race.sort(),[200,409])
   console.log('Concurrent approvals:',race)
   await payroll(360,72000,first.id)
+  const activity='/activity?month=2025-01&staffId=1'
+  await emp(activity,403)
+  const approvedEvent=(await owner(activity)).items.find(r=>r.kind==='EXTEND')
+  assert.deepEqual([approvedEvent.before.amount,approvedEvent.after.amount],[66000,72000])
   await emp(mine,409,ask('2025-01-31T22:30'))
   const shorten = ask('2025-01-31T22:30',first.id)
   const rejected = await emp(mine,201,shorten)
@@ -555,6 +577,27 @@ try {
   await owner(payment,409,mark)
   assert.equal((await owner(reviewPath)).payments.length,0)
   console.log('PASS manual payment permissions, duplicate prevention, correction, closing lock and reclose')
+  const audit=(await owner('/activity?month=2025-01&payroll=true&staffId='+hr.id)).items
+  for (const kind of ['PAID','UNPAID','CLOSE','REOPEN','HOLIDAY','UPDATE'])
+    assert.ok(audit.some(item=>item.kind===kind),kind)
+  assert.ok(audit.every(item=>item.after.staffId===hr.id))
+  assert.equal(audit.find(item=>item.kind==='UNPAID').after.reason,'기록 정정')
+  const resetPath='/staff/'+person.id+'/reset-password'
+  const identity={name:'이름변경'}
+  await renamed(resetPath,403,identity)
+  await owner(resetPath,409,{name:hire.name})
+  const {temporaryPassword}=await owner(resetPath,200,identity)
+  assert.match(temporaryPassword,/^[A-Z2-9]{12}$/)
+  await renamed('/me/payroll?month=2025-02',401)
+  await login(identity.name,change.newPassword,401)
+  const recovered=await login(identity.name,temporaryPassword)
+  assert.equal((await recovered('/session')).initialPassword,true)
+  assert.equal((await recovered('/me/payroll?month=2025-02')).pay,264000)
+  const monthNow=(await db.query("SELECT to_char(store_today(),'YYYY-MM') AS month")).rows[0].month
+  const resetLog=await owner('/activity?month='+monthNow+'&staffId='+person.id)
+  assert.equal(resetLog.items[0].kind,'RESET')
+  assert.ok(!JSON.stringify(resetLog).includes(temporaryPassword))
+  console.log('PASS owner-only activity, password reset, existing session revocation and unchanged payroll')
   const ownPassword='/owner/password'
   const ownerChange={currentPassword:'isolated-test-only',newPassword:'temporary-test-2026'}
   const olderSession=await login('boss')

@@ -1,0 +1,43 @@
+.temporary-password {
+  display:block;padding:16px 8px;background:var(--light);color:var(--accent);text-align:center;
+  letter-spacing:.09em;font-size:clamp(17px,5vw,22px);font-weight:700;border-radius:12px;
+  margin-top:16px;user-select:all;-webkit-user-select:all
+}
+.app-confirm output {display:block;font-size:14px;margin-top:10px}
+.activity-controls,.activity-head,.activity-filter,.api-health summary {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.activity-controls select {
+  max-width:100%;min-width:0;width:auto;padding:8px 12px;border-radius:14px;font:inherit;
+  color:var(--ink);border:1px solid var(--line);background:var(--card);margin:0
+}
+.activity-controls :is(button,select),.activity-filter {min-height:44px}
+.activity-filter {font-size:14px;cursor:pointer;flex-wrap:nowrap;word-break:keep-all}
+.activity-filter input {width:17px;height:17px;margin:0;flex:none}
+.activity ul {padding:0;margin:14px 0;list-style:none}
+.activity li {padding:18px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.activity-head {justify-content:space-between;row-gap:4px;margin-bottom:6px}
+.activity-head time,.activity li small,.api-health p {font-size:13px;color:var(--quiet)}
+.activity .muted,.api-health p {word-break:keep-all;line-height:1.6}
+.activity-head time {font-variant-numeric:tabular-nums}
+.activity .activity-controls+label+p {margin-top:0}
+.activity-values {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px;margin-block:10px}
+.activity-values>div {padding:12px 14px;border-radius:14px;background:var(--soft)}
+.activity-values>div:not(:last-child) {background:transparent;border:1px solid var(--line)}
+.activity-value {display:grid;gap:4px;font-size:15px}
+.activity-diff {color:var(--pine);font-size:14px}
+.api-health {color:var(--ink);border-radius:16px;border:1px solid var(--line);padding:0 16px;background:var(--card);margin-bottom:10px}
+.api-health summary {min-height:50px;cursor:pointer;font-weight:650}
+.api-health summary b {margin-left:auto}
+.api-health summary::after {content:'＋'}
+.api-health[open] summary::after {content:'−'}
+.api-health .activity-head {border-top:1px solid var(--line);padding:10px 0}
+@media(max-width:600px){
+  .activity-controls .operation-month {flex:1}
+  .activity-controls select {flex:1;width:0;min-width:100px;font-size:16px}
+  .staff-entry .operation-actions {flex-wrap:wrap;row-gap:8px}
+  .activity .activity-head {flex-direction:column;align-items:flex-start}
+  .activity .activity-controls:first-child {display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .activity .activity-controls:first-child select {min-width:0;width:100%}
+  .activity .activity-controls:first-child>button {grid-column:1/-1;justify-content:center}
+}

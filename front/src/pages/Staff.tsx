@@ -1,6 +1,7 @@
 import { useFeedback } from '../Feedback'
 import { DraftNotice, useDraftGuard, useOwnerDrafts } from '../OwnerDrafts'
 import { EmploymentHistory, statusLabel } from './EmploymentHistory'
+import { ResetPassword } from './ResetPassword'
 import { ShiftPresets } from './ShiftPresets'
 import { Clocks, Quantity } from '../InputOptions'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -163,8 +164,10 @@ export function Staff() {
           <div className="paper-tools">
             <Link to={'/schedule?staff='+person.id}>근무표</Link>
             <Link to={'/pay?staff='+person.id}>급여 내역</Link>
+            {!isDemo && <Link to={'/activity?staff='+person.id}>변경 이력</Link>}
             <div className="operation-actions">
               <button type="button" disabled={loading} className="secondary" onClick={() => edit(person)}>수정</button>
+              {!isDemo && person.employment==='ACTIVE' && <ResetPassword person={person} disabled={loading}/>}
               {!shifts.some(s=>s.staffId===person.id) && !history.some(h=>h.staffId===person.id) &&
                 <button type="button" className="secondary destructive" onClick={() => remove(person)}>삭제</button>}
             </div>

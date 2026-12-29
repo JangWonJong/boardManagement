@@ -12,6 +12,7 @@ import { EmployeeShifts } from './WorkChanges'
 import { OwnerDrafts, clearOwnerDrafts, useOwnerDrafts } from './OwnerDrafts'
 import { ThemeButton } from './Theme'
 import { MintFriends } from './MintFriends'
+import { HomeScreenGuide } from './HomeScreen'
 
 type Role = 'OWNER' | 'EMPLOYEE' | 'DEVELOPER'
 type Session = { username?:string; role: Role | null; csrf: string; initialPassword?: boolean }
@@ -124,6 +125,7 @@ export function Access({ children }: { children: ReactNode }) {
     {current ? <button disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
       : <button type="button" onClick={()=>location.reload()}>다시 연결</button>}
     {!isDemo && <small className="account-help">직원 계정으로 로그인하기 어렵다면 사장님께 문의해 주세요.</small>}
+    {!isDemo && <HomeScreenGuide/>}
     {isDemo && <aside>공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
   </form></main>
 }
@@ -270,5 +272,6 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
         closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />
       <EmployeeNav/>
     </div>}
+    {!isDemo && <HomeScreenGuide/>}
   </main>
 }

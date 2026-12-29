@@ -31,6 +31,8 @@ export function ThemeProvider({children}:{children:ReactNode}) {
   const active=mode==='auto'?period:mode
   useLayoutEffect(()=>{
     document.documentElement.dataset.theme=active
+    const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (color) color.content = active==='night' ? '#081e24' : active==='mint' ? '#f8faf3' : '#faf7ee'
   },[active])
   useEffect(()=>{
     function sync(e:StorageEvent){

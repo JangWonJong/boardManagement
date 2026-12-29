@@ -6,6 +6,7 @@ import { useFeedback } from '../Feedback'
 import { Loading } from '../Loading'
 import { api } from '../operations'
 import './suggestions.css'
+import {ApiHealth} from './ApiHealth'
 
 const categories = { IMPROVEMENT: '사용 개선', BUG: '오류 제보', IDEA: '새 기능' }
 const statuses = { OPEN: '접수', REVIEWING: '검토 중', DONE: '완료' }
@@ -130,6 +131,7 @@ export function Suggestions({ employee = false, developer = false }: { employee?
       <h2>{developer ? '건의 관리' : '건의 게시판'}</h2>
     </div>
     {developer ? <>
+      <ApiHealth revision={revision}/>
       <div className="dev-delivery">
         <Mail size={19}/>
         <strong>{!mail ? loading ? '메일 설정 확인 중' : '메일 상태 확인 불가' :

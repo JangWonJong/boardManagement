@@ -68,6 +68,7 @@ class AccountSecurity {
                 .requestMatchers(HttpMethod.POST, "/api/v1/suggestions/*/status").hasAnyRole("OWNER", "DEVELOPER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/developer/password").hasRole("DEVELOPER")
                 .requestMatchers(HttpMethod.GET, "/api/v1/developer/mail").hasRole("DEVELOPER")
+                .requestMatchers(HttpMethod.GET, "/api/v1/developer/health").hasRole("DEVELOPER")
                 .requestMatchers(HttpMethod.POST, "/api/v1/suggestions").hasAnyRole("OWNER", "EMPLOYEE")
                 .requestMatchers("/api/v1/me/**").hasRole("EMPLOYEE")
                 .anyRequest().hasRole("OWNER"))

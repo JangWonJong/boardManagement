@@ -2,6 +2,7 @@ package com.boardgame.cafe;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.security.SecureRandom;
 import java.util.UUID;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -10,6 +11,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -41,6 +43,32 @@ class EmployeeAccess {
         try {
             db.update("UPDATE accounts SET login_name=? WHERE employee_id=? AND login_name IS NOT NULL", name,id);
         } catch (DuplicateKeyException ex) { throw duplicate(); }
+    }
+
+    record ResetRequest(@NotBlank @Size(max=30) String name) {}
+    record ResetResult(String temporaryPassword) {}
+    private static final SecureRandom random = new SecureRandom();
+
+    @Transactional
+    @PostMapping("/staff/{id}/reset-password")
+    public ResetResult reset(@PathVariable long id, @Valid @RequestBody ResetRequest input) {
+        var names = db.queryForList("SELECT name FROM employees WHERE id=? AND name=? FOR UPDATE",
+            String.class,id,input.name());
+        if (names.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"직원 정보를 새로고침해 주세요.");
+        String alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+        StringBuilder code = new StringBuilder();
+        for (int i=0;i<12;i++) code.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        int changed = db.update("""
+            UPDATE accounts SET password_hash=?, initial_password=(login_name IS NOT NULL),
+                password_version=password_version+1
+            WHERE role='EMPLOYEE' AND employee_id=? AND staff_status(employee_id,store_today())='ACTIVE'
+            """,encoder.encode(code),id);
+        if (changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT,"재직 중인 직원 계정만 초기화할 수 있어요.");
+        db.update("""
+            INSERT INTO store_changes(kind,current_value)
+            VALUES ('RESET',jsonb_build_object('date',store_today(),'staffId',?::bigint,'name',?::text))
+            """,id,input.name());
+        return new ResetResult(code.toString());
     }
 
     record PasswordChange(@NotBlank @Size(max=72) String currentPassword,
