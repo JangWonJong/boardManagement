@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,8 +32,11 @@ class WorkChangeService {
         """;
     private final JdbcTemplate db;
 
-    WorkChangeService(JdbcTemplate db) {
+    private final ApplicationEventPublisher events;
+
+    WorkChangeService(JdbcTemplate db, ApplicationEventPublisher events) {
         this.db = db;
+        this.events = events;
     }
 
     List<Change> list(String username, Status status) {
@@ -52,12 +56,14 @@ class WorkChangeService {
         Long id = db.queryForObject("SELECT request_change(?,?,?,?,?,?)", Long.class,
             actor, input.shiftId(), input.baseApprovalId(), input.requestedStart(),
             input.requestedEnd(), input.reason().strip());
+        events.publishEvent(new WorkPush.Event(id, Status.PENDING));
         return db.queryForObject(SELECT + " WHERE id=?", ROW, id);
     }
 
     @Transactional
     public Change decide(String actor, long id, Status status, String note) {
         db.queryForObject("SELECT decide_change(?,?,?,?)", Object.class, actor, id, status.name(), note);
+        if (status != Status.CANCELLED) events.publishEvent(new WorkPush.Event(id, status));
         return db.queryForObject(SELECT + " WHERE id=?", ROW, id);
     }
 }

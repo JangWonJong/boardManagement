@@ -96,6 +96,13 @@ export function EmployeeShifts({ month, presets, entries, refresh, closed, onPen
   },[])
   const [notice, setNotice] = useState('')
   const [loaded, setLoaded] = useState(false)
+  useEffect(()=>{
+    if(loaded && new URLSearchParams(location.search).get('workNotice')==='1'){
+      const target=history.current??document.getElementById('shift-request')
+      target?.scrollIntoView({block:'start'})
+      window.history.replaceState(window.history.state,'',location.pathname)
+    }
+  },[loaded])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [id, setId] = useState(0)

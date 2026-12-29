@@ -6,16 +6,58 @@
   display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:650
 }
 .home-screen-guide summary::-webkit-details-marker {display:none}
-.home-screen-guide summary img {border-radius:9px}
+.app-logo {border-radius:24%;box-shadow:0 1px 4px #102e241a}
+.home-screen-guide summary img {width:34px;height:34px}
 .home-screen-guide summary svg {margin-left:auto}
 .home-screen-guide[open] summary svg {transform:rotate(180deg)}
-.home-screen-guide ol {padding-left:22px;margin:12px 0}
-.home-screen-guide li {padding-left:3px;margin-bottom:8px}
-.home-screen-guide li svg {vertical-align:-3px;color:var(--pine)}
-.home-screen-guide small {display:block;color:var(--quiet);font-size:13px}
-@media (display-mode:standalone) {
-  .home-screen-guide {display:none}
+.icon-picker,.work-alerts,.icon-install {line-height:1.6;word-break:keep-all;color:var(--ink);font-size:14px}
+.icon-picker {max-width:760px;container-type:inline-size;scroll-margin-bottom:120px}
+.icon-picker :is(a,button) {scroll-margin-bottom:120px}
+.icon-picker [role=group] {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#root .icon-picker button[aria-pressed] {
+  display:grid;place-items:center;gap:9px;background:var(--card);color:var(--ink);padding:16px 2px 12px;
+  border:1px solid var(--line);box-shadow:none;font-size:13px;font-weight:650;border-radius:16px;cursor:pointer
 }
+#root .icon-picker button[aria-pressed=true] {
+  background:var(--soft);box-shadow:inset 0 0 0 1px var(--action);border-color:var(--action)
+}
+.icon-picker button span {position:relative;display:flex}
+.icon-picker img,.icon-install img {border-radius:23%;box-shadow:0 3px 8px #082e241c}
+.icon-picker button span svg {
+  position:absolute;right:-7px;bottom:-4px;background:var(--action);color:var(--on-action);
+  border-radius:50%;padding:2px;outline:2px solid var(--soft);stroke-width:3
+}
+@container (max-width:460px) {
+  .icon-picker [role=group] {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .icon-picker img {width:52px;height:52px}
+}
+@container (max-width:365px) {
+  #root .icon-actions {display:grid;gap:8px}
+  #root .icon-actions :is(a,button) {width:100%}
+}
+#root :is(.icon-picker,.work-alerts,.icon-install) small {display:block;color:var(--quiet);font-size:13px}
+#root .icon-picker p {margin:8px 0 12px;color:var(--ink);font-size:14px}
+.icon-actions,.work-alerts {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#root .icon-actions :is(a,button),.icon-install a {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:44px;
+  text-decoration:none;font-weight:650;font-size:14px;padding:9px 16px;border-radius:28px;cursor:pointer;
+  color:var(--on-action);background:var(--action);border:1px solid var(--action)
+}
+#root .icon-actions a+button {color:var(--pine);border-color:var(--line);background:var(--card)}
+.icon-actions+small:not(:empty) {margin-top:10px}
+.icon-picker input {min-width:0;width:100%;margin-top:8px}
+.icon-install {display:grid;min-height:100dvh;place-items:center;padding:24px;background:var(--paper)}
+.icon-install>div {width:min(100%,420px);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:clamp(18px,5vw,36px);text-align:center}
+.icon-install strong {display:block;margin:4px 0 20px}
+.icon-install h1 {font-size:22px;margin:0}
+.icon-install ol {padding:18px 16px 10px 36px;margin:18px 0;text-align:left;background:var(--soft);border-radius:16px}
+.icon-install li {padding-left:3px;margin-bottom:8px}
+.icon-install li svg {vertical-align:-3px;color:var(--pine)}
+.icon-install a {margin-top:20px}
+.work-alerts {margin-top:18px;padding-top:16px;border-top:1px solid var(--line);justify-content:space-between;max-width:760px}
+.work-alerts strong {display:flex;align-items:center;gap:7px;font-size:16px}
+#root .work-alerts p {margin:5px 0;color:var(--ink)}
+.work-alerts button {min-height:44px}
 /* The bottom tabs already reserve the home indicator and the hosted badge. */
 @media screen and (max-width:899px) {
   #root {

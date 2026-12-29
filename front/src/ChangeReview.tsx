@@ -63,6 +63,12 @@ export function ChangeReview({month,onReviewed}:{month?:string;onReviewed?:()=>v
   const index = Math.max(0, rows.findIndex(c=>c.id===selected))
   const current = rows[index]
   const waiting = useBeforeEnd(current?.requestedEnd)
+  useEffect(()=>{
+    if(!month && new URLSearchParams(location.search).get('workNotice')==='1'){
+      dialog.current?.showModal()
+      window.history.replaceState(window.history.state,'',location.pathname)
+    }
+  },[month])
   function employee(c:Change) {
     const shift = shifts.find(s=>s.id===c.shiftId)
     return staff.find(s=>s.id===shift?.staffId)?.name ?? c.requestedBy

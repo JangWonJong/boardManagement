@@ -2,6 +2,22 @@
 // or background retries of writes. Only provide a static fallback on failed navigation.
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+const messages = {
+  PENDING: '새 근무 변경 신청이 있어요. 검토해 주세요.',
+  APPROVED: '근무 변경 신청이 승인됐어요.',
+  REJECTED: '근무 변경 신청이 반려됐어요. 신청 내역을 확인해 주세요.'
+}
+self.addEventListener('push', event => {
+  const status = event.data?.text()
+  const body = Object.hasOwn(messages,status) ? messages[status] : '근무 변경 내역을 확인해 주세요.'
+  event.waitUntil(self.registration.showNotification('보드카페', {
+    body, icon: new URL('icons/mint-192.png',self.registration.scope).href
+  }))
+})
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  event.waitUntil(self.clients.openWindow(new URL('?workNotice=1',self.registration.scope).href))
+})
 self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || request.mode !== 'navigate' || request.destination !== 'document') return

@@ -6,14 +6,16 @@ import {download} from '../download'
 import {ThemePanel} from '../Theme'
 import {Link} from 'react-router-dom'
 import {HomeScreenGuide} from '../HomeScreen'
+import {WorkAlerts} from '../WorkAlerts'
 
 export function Preferences(){
   const {staff,shifts,grades,history,loading,connectionError}=useOperations()
   return <>
     <div className="line management-heading"><h2>설정</h2></div>
-    <section className="panel"><h3>내 계정</h3><AccountBar/>{!isDemo && <HomeScreenGuide/>}</section>
+    <section className="panel"><h3>내 계정</h3><AccountBar/>{!isDemo && <WorkAlerts/>}</section>
     <ThemePanel/>
     {!isDemo && <>
+      <HomeScreenGuide expanded/>
       <section className="panel">
         <h3>변경 이력</h3>
         <p>직원별 근무시간과 급여 변동, 비밀번호 초기화 기록을 확인하세요.</p>

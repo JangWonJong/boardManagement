@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { randomUUID, createHmac } from 'node:crypto'
+import { randomUUID, createHmac, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createServer } from 'node:http'
 import pg from 'pg'
@@ -32,6 +32,32 @@ async function send(target, options) {
 }
 // Always override inherited credentials. The test only talks to this loopback server.
 const devPassword = randomUUID()
+const keyPair = () => generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'})
+process.env.BOARDGAME_VAPID_PRIVATE_KEY = keyPair().d
+const pushRequests = []
+const pushServer = createServer(async (req,res)=>{
+  const chunks=[]
+  for await (const chunk of req) chunks.push(chunk)
+  pushRequests.push({path:req.url,headers:req.headers,body:Buffer.concat(chunks)})
+  res.writeHead(req.url.endsWith('expired')?410:201).end()
+})
+pushServer.listen(0,'127.0.0.1')
+await once(pushServer,'listening')
+function device(name){
+  const {x,y}=keyPair()
+  return {endpoint:'http://127.0.0.1:'+pushServer.address().port+'/push/'+name,
+    p256dh:Buffer.concat([Buffer.from([4]),Buffer.from(x,'base64url'),Buffer.from(y,'base64url')]).toString('base64url'),
+    auth:randomBytes(16).toString('base64url')}
+}
+async function expectPush(name,n){
+  const received=()=>pushRequests.filter(r=>r.path==='/push/'+name)
+  for(let i=0;i<60 && received().length<n;i++) await wait(100)
+  assert.equal(received().length,n,logs.split('\n').filter(l=>l.includes('WorkPush')).slice(-3).join('\n'))
+  const {headers,body}=received().at(-1)
+  assert.match(headers.authorization,/^vapid t=.+, k=.+/)
+  assert.equal(headers['content-encoding'],'aes128gcm')
+  assert.ok(body.length>100 && !body.includes('PENDING') && !body.includes('APPROVED'))
+}
 const mailRequests = []
 const mailServer = createServer(async (req,res) => {
   let text = ''
@@ -57,6 +83,7 @@ let server, url, logs = ''
 async function start() {
   logs = ''
   server = spawn('java', ['-jar', jar, ...(hosted ? ['--spring.profiles.active=hosted'] : []),
+    '--boardgame.push.test-port='+pushServer.address().port,
     '--boardgame.mail.test-port='+mailServer.address().port, '--server.port=0', '--server.address=127.0.0.1',
     '--spring.datasource.url=jdbc:postgresql://127.0.0.1:54329/boardgame?currentSchema=' + schema,
     '--spring.flyway.schemas=' + schema, '--spring.flyway.default-schema=' + schema])
@@ -138,6 +165,7 @@ try {
     assert.equal((await emp(board))[0].status,'REVIEWING')
     await owner(statusPath,204,{previous:'REVIEWING',status:'DONE'})
     const developer = await login('test-developer',devPassword)
+    await developer('/push/subscribe',403,device('dev'))
     const health='/developer/health'
     await emp(health,403)
     await owner(health,403)
@@ -250,7 +278,20 @@ try {
   await emp(mine,400,ask('2025-01-31T23:00'))
   await emp(mine,400,ask('2025-01-31T17:15'))
   await emp(mine,400,ask('2025-01-31T23:30:01'))
+  const phones = [device('owner'),device('employee'),device('other'),device('expired')]
+  const initialSettings=await owner('/push/settings',200,undefined,'POST')
+  assert.ok(initialSettings.publicKey && !initialSettings.enabled)
+  const actors = [owner,emp,other,owner]
+  for (const [i,phone] of phones.entries()) await actors[i]('/push/subscribe',204,phone)
+  await emp('/push/subscribe',400,{...phones[1],endpoint:'http://localhost:8080/admin'})
+  await emp('/push/subscribe',409,phones[0])
+  await emp('/push/unsubscribe',204,{endpoint:phones[0].endpoint})
+  const settings=await owner('/push/settings',200,{endpoint:phones[0].endpoint})
+  assert.ok(settings.enabled && settings.publicKey.length===87)
+  assert.equal((await other('/push/settings',200,{endpoint:phones[0].endpoint})).enabled,false)
   const first = await emp(mine,201,extend)
+  await expectPush('owner',1)
+  await expectPush('expired',1)
   assert.deepEqual([first.kind,first.deltaMinutes,first.deltaPay],['EXTEND',30,6000])
   await emp(mine,409,extend)
   await emp(approve(first.id),403,{})
@@ -262,6 +303,7 @@ try {
   await payroll(330,66000)
   const race = await Promise.all([owner,secondOwner].map(call=>call(approve(first.id),null,{})))
   assert.deepEqual(race.sort(),[200,409])
+  await expectPush('employee',1)
   console.log('Concurrent approvals:',race)
   await payroll(360,72000,first.id)
   const activity='/activity?month=2025-01&staffId=1'
@@ -271,8 +313,14 @@ try {
   await emp(mine,409,ask('2025-01-31T22:30'))
   const shorten = ask('2025-01-31T22:30',first.id)
   const rejected = await emp(mine,201,shorten)
+  await expectPush('owner',2)
   await owner(reject(rejected.id),400,{note:' '})
   assert.equal((await owner(reject(rejected.id),200,{note:'재확인'})).status,'REJECTED')
+  await expectPush('employee',2)
+  assert.equal(pushRequests.length,5)
+  for (const [i,phone] of phones.entries()) if (i!==3) await actors[i]('/push/unsubscribe',204,{endpoint:phone.endpoint})
+  assert.equal((await db.query('SELECT count(*) FROM work_push_devices')).rows[0].count,'0')
+  console.log('PASS encrypted work pushes, account isolation, duplicate decisions, rejection, expired device and opt-out')
   await payroll(360,72000,first.id)
   const second = await emp(mine,201,shorten)
   assert.equal(second.kind,'SHORTEN')
@@ -619,6 +667,7 @@ try {
   throw error
 } finally {
   mailServer.close()
+  pushServer.close()
   await stop()
   if (created) await db.query('DROP SCHEMA '+schema+' CASCADE')
   await db.end()

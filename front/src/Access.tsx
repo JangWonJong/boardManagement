@@ -12,7 +12,8 @@ import { EmployeeShifts } from './WorkChanges'
 import { OwnerDrafts, clearOwnerDrafts, useOwnerDrafts } from './OwnerDrafts'
 import { ThemeButton } from './Theme'
 import { MintFriends } from './MintFriends'
-import { HomeScreenGuide } from './HomeScreen'
+import { AppLogo, HomeScreenGuide } from './HomeScreen'
+import { checkAlertAccount, disconnectAlerts, WorkAlerts } from './WorkAlerts'
 
 type Role = 'OWNER' | 'EMPLOYEE' | 'DEVELOPER'
 type Session = { username?:string; role: Role | null; csrf: string; initialPassword?: boolean }
@@ -37,7 +38,10 @@ export function AccountBar({ employee = false, developer = false }) {
       action:'삭제 후 로그아웃',cancel:'돌아가기',danger:true}))return
     try {
       if (isDemo) sessionStorage.removeItem(demoKey)
-      else await api('/logout', 'POST')
+      else {
+        if(!developer) await disconnectAlerts().catch(()=>{})
+        await api('/logout', 'POST')
+      }
       clearOwnerDrafts()
       sessionStorage.removeItem(rosterFilterKey)
       location.replace(base)
@@ -58,6 +62,7 @@ export function Access({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     session().then(data => {
+      if(!isDemo && data.role)void checkAlertAccount(data.role==='DEVELOPER').catch(()=>{})
       if(data.role!=='OWNER' && data.role!=='EMPLOYEE')clearOwnerDrafts()
       if (isDemo && data.role === 'EMPLOYEE') location.replace('/staff-demo/')
       else setCurrent(data)
@@ -91,7 +96,8 @@ export function Access({ children }: { children: ReactNode }) {
         if (!res.ok) throw new Error()
         const post = new URLSearchParams(search).get('post')
         const destination = pathname === '/suggestions' || pathname === '/developer' ? pathname.slice(1) : ''
-        location.replace(base + destination + (destination && post && /^\d+$/.test(post) ? '?post=' + post : ''))
+        const notice=new URLSearchParams(search).get('workNotice')==='1'
+        location.replace(base + destination + (destination && post && /^\d+$/.test(post) ? '?post=' + post : notice?'?workNotice=1':''))
       }
     } catch { setError('연결을 확인하고 새로고침해 주세요.') }
     finally { setBusy(false) }
@@ -115,7 +121,7 @@ export function Access({ children }: { children: ReactNode }) {
       : <EmployeeHome initialPassword={!!current.initialPassword} />}
   </OwnerDrafts>
   return <main className="access-page"><form className="access-card" onSubmit={login}>
-    <Dice5 size={38} color="var(--pine)" />
+    {isDemo ? <Dice5 size={38} color="var(--pine)" /> : <AppLogo/>}
     <ThemeButton/>
     <h1>보드게임 카페</h1>
     <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '직원은 등록된 이름을 아이디로 사용하세요.'}</p>
@@ -160,6 +166,7 @@ function PasswordSettings({ initial, owner=false, developer=false }: { initial: 
     setMessage('')
     try {
       await api(developer ? '/developer/password' : owner ? '/owner/password' : '/me/password', 'POST', { currentPassword, newPassword })
+      window.dispatchEvent(new Event('cafe-password-changed'))
       setNotice(false)
       setOpen(false)
       setMessage('비밀번호를 변경했습니다. 다른 기기에서는 다시 로그인해 주세요.')
@@ -272,6 +279,7 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
         closed={!!closedAt} entries={row.entries} refresh={() => setRevision(v => v + 1)} />
       <EmployeeNav/>
     </div>}
+    {!isDemo && <WorkAlerts employee/>}
     {!isDemo && <HomeScreenGuide/>}
   </main>
 }

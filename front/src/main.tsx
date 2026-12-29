@@ -23,7 +23,7 @@ import { ThemeButton, ThemeProvider } from './Theme'
 import './theme.css'
 import './ux.css'
 import { useMobileInput } from './useMobileInput'
-import { registerCafeApp } from './HomeScreen'
+import { IconProvider, InstallPage, registerCafeApp } from './HomeScreen'
 import './home-screen.css'
 
 const primaryTabs = [
@@ -100,6 +100,8 @@ function Application(){
 }
 
 const router = createBrowserRouter(createRoutesFromElements(
+  <>
+  {!isDemo && <Route path="/install/:icon" element={<InstallPage/>}/>}
   <Route element={<Application/>}>
     <Route element={<ManagerLayout />}>
       {tabs.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
@@ -107,7 +109,8 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="*" element={<Navigate replace to="/" />} />
     </Route>
   </Route>
+  </>
 ), {basename:import.meta.env.BASE_URL})
 
-createRoot(document.getElementById('root')!).render(<ThemeProvider><RouterProvider router={router}/></ThemeProvider>)
+createRoot(document.getElementById('root')!).render(<ThemeProvider><IconProvider><RouterProvider router={router}/></IconProvider></ThemeProvider>)
 if (!isDemo) registerCafeApp()
