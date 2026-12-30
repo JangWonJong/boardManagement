@@ -79,7 +79,7 @@ function IconPicker(){
         {icons[id]}
       </button>)}
     </div>
-    <small role="status">{temporary?'저장할 수 없어 이 화면에서만 적용돼요.':'테마와 별개로 이 브라우저에 저장돼요.'}</small>
+    <small role="status">{temporary?'저장할 수 없어 이 화면에서만 적용돼요.':'선택한 아이콘은 이 브라우저에 저장돼요. 테마를 바꿔도 유지돼요.'}</small>
     <InstallActions key={icon} icon={icon}/>
   </div>
 }
@@ -92,9 +92,9 @@ function InstallActions({icon}:{icon:AppIcon}){
     catch { setCopy('manual') }
   }
   return <>
-    <p>아이폰 홈 화면의 아이콘은 Safari에서 새로 추가해야 바뀌어요.</p>
+    <p>아이폰에서는 Safari로 열어 홈 화면에 다시 추가해야 새 아이콘이 보여요.</p>
     <div className="icon-actions">
-      {!standalone && <a href={url} target="_blank" rel="noopener noreferrer">홈 화면에 추가하기 <ArrowUpRight size={16}/></a>}
+      {!standalone && <a href={url} target="_blank" rel="noopener noreferrer">홈 화면 추가 방법 보기 <ArrowUpRight size={16}/></a>}
       <button type="button" onClick={copyLink}><Copy size={15}/>설치 링크 복사</button>
     </div>
     {copy==='manual' && <input aria-label="설치 링크" readOnly value={url} onFocus={e=>e.target.select()}/>}

@@ -71,7 +71,7 @@ export function Payroll() {
     return {end:day.toISOString().slice(0,10)+' '+s.end,date:s.date,staff:r.person.id}
   })).sort((a,b)=>a.end.localeCompare(b.end)).at(-1)
   const checks=[
-    {label:'근무 내역',ok:!!people,reason:'등록된 근무 없음',action:<Link to={'/schedule?date='+month+'-01&add=1'}>근무 추가</Link>},
+    {label:'근무 내역',ok:!!people,reason:'등록된 근무 없음',action:<Link to={'/schedule?date='+month+'-01&add=1'}>근무 등록</Link>},
     {label:'근무 변경',ok:!data?.pending,reason:'승인 대기 '+data?.pending+'건',action:<ChangeReview month={month} onReviewed={()=>setRefresh(n=>n+1)}/>},
     {label:'근무 종료',ok:!data?.unfinished,reason:'미종료 '+data?.unfinished+'건'+(lastShift?' · 마지막 퇴근 '+lastShift.end:''),
       action:<Link to={'/schedule?date='+(lastShift?.date??month+'-01')+'&staff='+(lastShift?.staff??0)}>근무 확인</Link>},
@@ -96,9 +96,9 @@ export function Payroll() {
     const action = closedAt ? '확정 해제' : '정산 확정'
     const answer = await ask({
       title:periodLabel(month)+' '+action,
-      detail: closedAt ? '이 달의 근무와 시급을 다시 수정할 수 있습니다. 기존 확정 내용과 해제 사유는 기록에 남습니다.' :
-        (draftCount?'저장하지 않은 주휴 초안 '+draftCount+'명은 반영되지 않아요.\n':'')+
-        people+'명 · 기본급과 주휴수당 '+money(amount)+'\n확정 후 이 달의 근무 등록·수정·삭제와 급여에 영향을 주는 시급 변경이 제한됩니다.',
+      detail: closedAt ? '이달의 근무와 시급을 다시 수정할 수 있습니다. 기존 확정 내용과 해제 사유는 기록에 남습니다.' :
+        (draftCount?'저장하지 않은 주휴수당 검토 내용('+draftCount+'명)은 정산에서 제외돼요.\n':'')+
+        people+'명 · 기본급과 주휴수당 '+money(amount)+'\n확정 후 이달의 근무 등록·수정·삭제와 급여에 영향을 주는 시급 변경이 제한됩니다.',
       action:!closedAt && draftCount?'초안 제외 후 확정':action, danger:!!closedAt || !!draftCount, reason:!!closedAt, reasonLabel:'확정 해제 사유'
     })
     if(!answer) return
@@ -121,8 +121,8 @@ export function Payroll() {
     const answer=await ask({
       title:row.person.name+' · '+action,
       detail:periodLabel(month)+' 확정 급여 '+money(row.pay)+'\n'+(paid
-        ? '실제 지급을 마친 경우에만 기록하세요. 이 버튼으로 송금되지는 않습니다.'
-        : '기록을 지급 대기로 되돌립니다. 실제 송금은 취소되지 않습니다.'),
+        ? '이 버튼은 지급 여부만 기록해요. 급여를 이미 송금했다면 지급 완료로 기록하세요.'
+        : '지급 상태만 ‘지급 대기’로 바뀌어요. 실제 송금은 취소되지 않아요.'),
       action,reason:!paid,reasonLabel:'기록 취소 사유',danger:!paid
     })
     if(!answer) return
@@ -156,7 +156,7 @@ export function Payroll() {
     <>
       <div className="line management-heading">
         <h2>급여 관리</h2>
-        <div className="operation-month">집계 월<MonthPicker label="집계 월" disabled={busy} value={month} onChange={switchReview}/></div>
+        <div className="operation-month">급여 기준 월<MonthPicker label="급여 기준 월" disabled={busy} value={month} onChange={switchReview}/></div>
       </div>
       {!ready && !error ? <Loading compact label="급여 집계 중"/> : <div className="plan-stats">
         <div><span>근무 직원</span><strong>{ready ? totals.filter(row => row.entries.length).length+'명' : '–'}</strong></div>
@@ -165,14 +165,14 @@ export function Payroll() {
         <div><span>{closedAt?'확정 급여 합계':'예상 급여 합계'}</span><strong>{ready ? money(amount) : error || '집계 불러오는 중…'}</strong></div>
       </div>}
       {!isDemo && ready && <p className="holiday-total">기본급 {money(amount-allowance)} · 주휴수당 {money(allowance)}
-        {!closedAt && unreviewed>0 && <strong> · 미검토분 제외</strong>}
-        {!closedAt && draftCount>0 && <strong> · 주휴 초안 {draftCount}명 미반영</strong>}
-        {closedAt && !totals.some(r=>r.holiday) && ' · 주휴 도입 전 기본급 정산'}
+        {!closedAt && unreviewed>0 && <strong> · 검토를 마친 주휴수당만 포함</strong>}
+        {!closedAt && draftCount>0 && <strong> · 주휴수당 검토 중 {draftCount}명은 저장한 내용만 반영</strong>}
+        {closedAt && !totals.some(r=>r.holiday) && ' · 기본급만 정산한 내역'}
       </p>}
       <div className="paper-tools">
         <Link to={'/schedule?date='+month+'-01'}>근무표 확인</Link>
         {!isDemo && <Link to={'/activity?month='+month+(target?'&staff='+Number(target):'')}>변경 이력</Link>}
-        <button className="secondary" disabled={!ready} onClick={exportCsv}><Download size={16}/> 급여표 다운로드</button>
+        <button className="secondary" disabled={!ready} onClick={exportCsv}><Download size={16}/> 급여표 받기 (CSV)</button>
       </div>
       {!isDemo && ready && <ol className="pay-steps">
         {['근무 확인','주휴 검토','정산 확정','명세서·지급'].map((name,i)=><li key={name} aria-current={(closedAt?3:!people||data?.pending||data?.unfinished?0:unreviewed?1:2)===i?'step':undefined}>{i+1} {name}</li>)}
@@ -183,7 +183,7 @@ export function Payroll() {
             <h3>{periodLabel(month)} 정산 <span data-closed={!!closedAt}>{closedAt?'확정':ready?'미확정':error?'조회 실패':'조회 중'}</span></h3>
             <p>{closedAt ? dateTime(closedAt)+' 확정 · 근무 기록이 잠겨 있습니다.' :
               !ready ? '급여 집계를 확인해 주세요.' : blocks ? '정산 준비 '+(checks.length-blocks)+'/'+checks.length+' 완료 · 남은 항목을 확인해 주세요.' :
-              editing?'주휴 검토를 저장하거나 닫으면 정산할 수 있어요.':'정산을 확정하면 근무 내역이 잠깁니다. 실제 급여 지급은 별도로 진행하세요.'}</p>
+              editing?'주휴 검토를 저장하거나 닫으면 정산할 수 있어요.':'정산을 확정하면 이달의 근무 기록을 수정할 수 없어요. 급여는 따로 송금해 주세요.'}</p>
           </div>
           <div className="pay-buttons">
             <button type="button" className="pay-action" disabled={busy || (!!editing && !error)} onClick={()=>setRefresh(n=>n+1)}>{error?'다시 조회':'새로고침'}</button>
@@ -200,7 +200,7 @@ export function Payroll() {
         </ul>}
           {closedAt && <div className="payment-progress">
           <strong>지급 완료 {paidCount}명 · 지급 대기 {people-paidCount}명</strong>
-          <p>{paidCount?'지급 완료 기록이 있는 동안 정산을 해제할 수 없습니다.':'실제 송금 후 직원별 내역에서 지급 완료를 기록하세요.'}</p>
+          <p>{paidCount?'정산 확정을 해제하려면 직원별 지급 기록을 먼저 취소해 주세요.':'급여를 송금한 뒤 직원별 내역에서 지급 완료로 기록하세요.'}</p>
         </div>}
         {error && <p role="alert">{error}</p>}
         {data && data.revisions.length>0 && <details>
@@ -215,12 +215,12 @@ export function Payroll() {
         <h3>직원별 {closedAt?'확정 급여':'예상 급여'}</h3>
         {!closedAt && !isDemo && ready && <div className="review-filter">
           <button type="button" className="secondary" aria-pressed={onlyPending} disabled={busy}
-            onClick={()=>setOnlyPending(v=>!v)}>미검토만 보기 · {unreviewed}명</button>
+            onClick={()=>setOnlyPending(v=>!v)}>{onlyPending?'전체 직원 보기':'주휴 검토 대상만 보기 · '+unreviewed+'명'}</button>
           {nextReview && <button type="button" className="secondary" disabled={busy}
-            onClick={()=>void switchReview(undefined,nextReview.person.id)}>다음 미검토 직원 · {nextReview.person.name}</button>}
+            onClick={()=>void switchReview(undefined,nextReview.person.id)}>다음 검토 대상 · {nextReview.person.name}</button>}
           {onlyPending && !unreviewed && <span>모두 검토했어요.</span>}
         </div>}
-        {ready && totals.length>0 && <p className="muted">직원 이름을 눌러 주휴수당과 명세서를 확인하세요. 지난달에 일하고 이달에 주휴일이 오는 직원도 확인하세요.</p>}
+        {ready && totals.length>0 && <p className="muted">직원 이름을 누르면 급여 내역과 명세서를 볼 수 있어요. 주휴수당은 주휴일이 속한 달에 합산해요.</p>}
         {ready && totals.length === 0 && <p className="empty">등록된 직원이 없습니다.</p>}
         {totals.filter(row=>closedAt||!onlyPending||needsReview(row)||row.person.id===editing).map(row => {
           const {person,entries,minutes,pay}=row
@@ -230,7 +230,7 @@ export function Payroll() {
           return (
           <details className="payroll-person" id={'review-'+person.id} key={person.id} open={editing===person.id||paymentStaff===person.id||target===String(person.id)||undefined}>
             <summary>{person.name} · {entries.length}회 · {duration(minutes)} · <strong>{money(pay)}</strong>
-              {!closedAt && !isDemo && (hasDraft || needsReview(row)) && <span className="payment-badge">{hasDraft?'주휴 초안':row.holiday?.stale?'주휴 재검토':'주휴 검토 필요'}</span>}
+              {!closedAt && !isDemo && (hasDraft || needsReview(row)) && <span className="payment-badge">{hasDraft?'주휴 검토 중':row.holiday?.stale?'주휴 재검토':'주휴 검토 필요'}</span>}
               {closedAt && pay>0 && <span className="payment-badge" data-paid={!!last?.paid}>{last?.paid?'지급 완료':'지급 대기'}</span>}
             </summary>
             {!isDemo && <div className="holiday-status">
@@ -242,7 +242,7 @@ export function Payroll() {
               <HolidayReview row={row} month={month} busy={busy} setBusy={setBusy}
                 done={()=>{setEditing(undefined);setRefresh(n=>n+1)}}/>
               {nextReview && <button type="button" className="secondary" disabled={busy}
-                onClick={()=>void switchReview(undefined,nextReview.person.id)}>다음 직원 검토 · {nextReview.person.name}</button>}
+                onClick={()=>void switchReview(undefined,nextReview.person.id)}>다음 검토 대상 · {nextReview.person.name}</button>}
             </>}
             {closedAt && pay>0 && <div className="payment-controls">
               {paymentStaff===person.id && last && <b role="status">{person.name} · {last.paid?'지급 완료':'기록 취소 · 지급 대기'}</b>}
@@ -261,7 +261,7 @@ export function Payroll() {
             ))}
           </details>
         )})}
-        <p className="muted">출근일 기준 기본급과 주휴일 기준 검토된 주휴수당입니다. 그 외 수당과 공제는 제외됩니다.</p>
+        <p className="muted">기본급은 출근일, 주휴수당은 주휴일을 기준으로 합산해요. 그 외 수당과 공제는 포함하지 않아요.</p>
       </section>
     </>
   )

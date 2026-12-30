@@ -55,7 +55,7 @@ function StatementDialog({row,month,closedAt,close}:Props & {close:()=>void}) {
         </span><b>{result==='PENDING'?'—':money(amount)}</b>
       </div>)}
     </>}
-    {!closedAt && needsReview(row) && <p>검토가 끝나지 않은 주휴수당은 합계에 포함되지 않았습니다.</p>}
+    {!closedAt && needsReview(row) && <p>{row.holiday?.stale?'주휴수당은 재검토가 끝나면 합계에 반영돼요.':'아직 검토하지 않은 주휴수당은 합계에서 제외했어요.'}</p>}
     <h3>시급별 기본급</h3>
     {[...rates].map(([rate,group])=><div className="pay-detail" key={rate}>
       <span>{money(rate)} × {duration(group.minutes)}</span><b>{money(group.pay)}</b>
@@ -66,7 +66,7 @@ function StatementDialog({row,month,closedAt,close}:Props & {close:()=>void}) {
         <small>휴게 {s.breakMinutes}분 · 시급 {money(s.wage)}{s.approvalId?' · 변경 승인':''}</small></span>
       <span><b>{money(s.pay ?? shiftPay(s))}</b><small>{duration(s.minutes ?? paidMinutes(s))}</small></span>
     </div>)}
-    <p>{row.holiday?'기본급과 검토된 주휴수당 합계입니다. 주휴수당은 주별 원 미만 올림입니다.':'기본급만 포함합니다.'} 그 외 수당·공제 및 실지급액은 포함하지 않습니다.</p>
+    <p>{row.holiday && !row.holiday.stale?'기본급과 검토한 주휴수당을 합산했어요. 주휴수당은 주별로 원 미만을 올림해요.':'현재 합계에는 기본급만 포함돼요.'} 기타 수당과 공제를 반영하지 않아 실제 지급액과 다를 수 있어요.</p>
     {closedAt && <small>확정일 · {dateTime(closedAt)} (한국 시간)</small>}
   </div>
   return createPortal(<>

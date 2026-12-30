@@ -72,7 +72,7 @@ export function useDraftGuard(label:string,dirty:boolean,saving:boolean) {
     }
     asking.current=true
     void ask({title:label+' 중에 이동할까요?',
-      detail:'이 탭에서 돌아오면 계속 작성할 수 있어요. '+(temporary?'새로고침하면 사라져요.':'로그아웃하면 임시 내용이 삭제돼요.'),
+      detail:'같은 탭에서 다시 열면 이어서 작성할 수 있어요. '+(temporary?'새로고침하면 사라져요.':'로그아웃하면 임시 내용이 삭제돼요.'),
       cancel:'계속 작성',action:'임시 보관 후 이동'}).then(leave=>{
         asking.current=false
         if(leave)blocker.proceed()
@@ -95,6 +95,6 @@ export function DraftNotice({saved=true}:{saved?:boolean}){
   return <p className="draft-notice" role="status">{!saved
     ? '작성 중인 내용을 이 탭에 임시 보관해요.'
     : temporary
-    ? '이 화면을 나갔다 돌아올 수 있어요. 새로고침하면 작성 내용이 사라져요.'
+    ? '다른 화면에 다녀와도 이어서 작성할 수 있어요. 새로고침하면 초안이 삭제돼요.'
     : '이 탭에 임시 저장됨 · 로그아웃하면 삭제돼요.'}</p>
 }

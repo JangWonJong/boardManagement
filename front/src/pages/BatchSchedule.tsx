@@ -41,12 +41,12 @@ function problems(rows: Row[], saved: Shift[]) {
       const [a,b] = span(s)
       return a<end && b>start
     })
-    if (conflict) errors[i] = '기존 일정과 중복 · '+intervalLabel(conflict)
+    if (conflict) errors[i] = '기존 근무와 시간 겹침 · '+intervalLabel(conflict)
     for(let j=0;j<i;j++) {
       if (rows[j].staffId === r.staffId && spans[j][0]<end && spans[j][1]>start)
         {
-          errors[i] = '목록 '+(j+1)+'번과 중복 · '+intervalLabel(rows[j])
-          errors[j] = '목록 '+(i+1)+'번과 중복 · '+intervalLabel(r)
+          errors[i] = '목록 '+(j+1)+'번과 시간 겹침 · '+intervalLabel(rows[j])
+          errors[j] = '목록 '+(i+1)+'번과 시간 겹침 · '+intervalLabel(r)
         }
     }
   })
@@ -109,7 +109,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
       const mod = await import('./shiftExcel')
       if(file) {
         const next = await mod.parseExcel(file,staff)
-        if (rows.length+next.length>300) throw Error('기존 목록 포함 최대 300건입니다. 파일은 추가되지 않았습니다.')
+        if (rows.length+next.length>300) throw Error('한 번에 300건까지 등록할 수 있어요. 목록을 줄인 뒤 파일을 다시 불러오세요.')
         append(next)
       }
       else await mod.template()
@@ -126,7 +126,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
     else close(rows.map(r=>r.date).sort()[0],rows.length)
   }
   return <section className="panel batch">
-    <div className="line"><h3>{preview.excel ? '엑셀로 근무 등록' : preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜 등록 · 엑셀'}</h3>
+    <div className="line"><h3>{preview.excel ? '엑셀로 근무 등록' : preview.copy ? '다른 날로 복사' : preview.note ? '근무표 미리보기' : '여러 날짜에 근무 등록'}</h3>
       <button className="secondary" disabled={locked} onClick={async ()=>{if(!dirty || await ask({
           title:'작성을 그만둘까요?',detail:'입력한 시간과 목록 '+rows.length+'건, 선택한 날짜 '+dates.length+'일이 삭제돼요.',action:'저장 없이 닫기',danger:true
         })) close()}}>닫기</button>
@@ -141,7 +141,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
       {fileStatus && <div className="file-status" role="status">{fileStatus}</div>}
     </div>
     {preview.excel && <button className="secondary manual-toggle" aria-expanded={manual} onClick={()=>setManual(!manual)}>
-      {manual?'직접 입력 접기':'직접 입력으로 일정 추가'}</button>}
+      {manual?'직접 입력 접기':'직접 입력해서 추가'}</button>}
     <div className={manual?'batch-layout':'batch-layout excel-only'}>
       <form className="operation-form" hidden={!manual} onSubmit={add}>
         <label>직원<select name="person" value={staff.some(s=>s.id===worker)?worker:''} onChange={e=>setWorker(+e.target.value)} required>
@@ -158,11 +158,11 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
         <button className="secondary" disabled={locked || !dates.length}>{dates.length ? '선택한 '+dates.length+'일을 목록에 추가' : '날짜를 선택해 주세요'}</button>
       </form>
       <div className="batch-review">
-        <h3>등록 전 확인 · {rows.length}건</h3>
-        <p className="review-cost">{invalid?'오류 제외 ':''}추가 예상 기본급 <strong>{money(estimate)}</strong></p>
-        <p className="muted">아직 저장되지 않았습니다. 제외할 근무는 ×로 빼고 한 번에 등록하세요. 최대 300건</p>
+        <h3>등록할 근무 · {rows.length}건</h3>
+        <p className="review-cost">{invalid?'오류가 있는 근무 제외 · ':''}추가될 기본급 <strong>{money(estimate)}</strong></p>
+        <p className="muted">목록에 추가한 근무는 아직 달력에 표시되지 않아요. 내용을 확인한 뒤 ‘근무표에 등록’을 눌러 주세요.</p>
         {duplicates.size>0 && <div className="duplicate-note">
-          <p>{[existing && '이미 등록 '+existing+'건',duplicates.size>existing && '목록 내 반복 '+(duplicates.size-existing)+'건'].filter(Boolean).join(' · ')}</p>
+          <p>{[existing && '근무표와 동일 '+existing+'건',duplicates.size>existing && '목록 안에서 중복 '+(duplicates.size-existing)+'건'].filter(Boolean).join(' · ')}</p>
           <small>직원·날짜·출퇴근·휴게가 모두 같은 항목만 제외해요. 저장된 일정은 유지돼요.</small>
           <button className="secondary" type="button" disabled={locked} onClick={()=>{
           setRows(rows.filter((_,i)=>!duplicates.has(i)))
@@ -180,7 +180,7 @@ export function BatchSchedule({ selected, close, preview, person }: {selected: s
             <button className="secondary" disabled={locked} aria-label={(i+1)+'번째 일정 제외'} onClick={()=>{setRows(rows.filter((_,j)=>j!==i));setMessage('');setFileStatus('')}}><X size={15}/></button>
           </div>)}
         </div>
-        <p role="status" className="roster-error">{message || (rows.length>300 ? '300건 이하로 줄여 주세요.' : invalid ? invalid+'건의 일정을 확인해 주세요.' : dates.length && rows.length ? '선택한 날짜를 목록에 추가하거나 선택을 해제해 주세요.' : '')}</p>
+        <p role="status" className="roster-error">{message || (rows.length>300 ? '300건 이하로 줄여 주세요.' : invalid ? invalid+'건에 오류가 있어요. 해당 근무를 수정하거나 목록에서 빼 주세요.' : dates.length && rows.length ? '선택한 날짜를 목록에 추가하거나 선택을 해제해 주세요.' : '')}</p>
         <button className="operation-primary" disabled={locked || rows.length>300 || !rows.length || !!invalid || !!dates.length} onClick={save}>
           {locked?'처리 중…':rows.length ? '근무표에 등록 ('+rows.length+'건)' : '근무표에 등록'}
         </button>

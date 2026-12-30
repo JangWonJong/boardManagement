@@ -42,9 +42,9 @@ function ChangeForm({shift, busy, send, draft, edit}:{
   const warning = !times.start || !times.end ? '출퇴근 시간을 24시간 형식으로 입력해 주세요.'
     : times.start===times.end ? '출근과 퇴근은 서로 다른 시각으로 입력해 주세요.'
     : proposed<=0 ? '근무시간이 휴게시간 '+shift.breakMinutes+'분보다 길어야 해요.'
-    : target.start===base.start && target.end===base.end ? '변경할 출근 또는 퇴근 시간을 선택해 주세요.'
+    : target.start===base.start && target.end===base.end ? '출근이나 퇴근 시간을 바꾸면 신청할 수 있어요.'
     : (target.start<base.start && target.end<base.end) || (target.start>base.start && target.end>base.end)
-      ? '기존 근무를 연장하거나 단축할 수 있어요. 시간대 이동은 사장님에게 문의해 주세요.' : ''
+      ? '근무시간을 늘리거나 줄일 때만 신청할 수 있어요. 시간대를 옮기려면 사장님께 문의하세요.' : ''
 
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -59,8 +59,8 @@ function ChangeForm({shift, busy, send, draft, edit}:{
     </div>
     <div className="request-impact" role="status">
       {warning || <>
-        <strong>{delta>0?'연장':'단축'} {duration(Math.abs(delta))} · 기본급 {amount>0?'+':''}{money(amount)}</strong>
-        <small>실근무 {duration(original)} → {duration(proposed)} · {shift.breakMinutes?'휴게 '+shift.breakMinutes+'분 제외':'휴게 없음'}</small>
+        <strong>{delta>0?'연장':'단축'} {duration(Math.abs(delta))} · 기본급 차액 {amount>0?'+':''}{money(amount)}</strong>
+        <small>유급 시간 {duration(original)} → {duration(proposed)} · {shift.breakMinutes?'휴게 '+shift.breakMinutes+'분 제외':'휴게 없음'}</small>
         {upcoming && <small>지금 신청하면 {approvalTime(target.end)}부터 사장님이 승인할 수 있어요.</small>}
       </>}
     </div>
@@ -120,7 +120,7 @@ export function EmployeeShifts({ month, presets, entries, refresh, closed, onPen
     let active = true
     api<Change[]>(path)
       .then(result => { if (active) { setRows(result); setLoaded(true);setError('') } })
-      .catch(() => { if (active) setError('요청을 불러올 수 없습니다.') })
+      .catch(() => { if (active) setError('신청 내역을 불러오지 못했어요.') })
     return () => { active = false }
   }, [path,retry])
 
@@ -198,17 +198,17 @@ export function EmployeeShifts({ month, presets, entries, refresh, closed, onPen
     <div className="changes" id="shift-request" tabIndex={-1} role="region" aria-labelledby="request-title">
     <div className="line"><strong id="request-title">근무시간 변경 신청</strong>
       <button disabled={busy} onClick={reload}>새로고침</button></div>
-    {closed && <p>정산이 확정된 달은 변경 신청이 제한됩니다.</p>}
+    {closed && <p>이달은 정산이 확정돼 근무 변경을 신청할 수 없어요.</p>}
     {!closed && loaded && <select disabled={busy || !available.length} aria-label="변경할 근무" value={selected?.id ?? 0} onChange={e => {
       const shift=available.find(s=>s.id===Number(e.target.value))
       choose(shift?.date ?? date,shift)
     }}>
-      <option value="0">{available.length ? '변경할 근무 선택' : entries.length ? '모든 근무 승인 대기 중' : '이달 등록된 근무 없음'}</option>
+      <option value="0">{available.length ? '변경할 근무 선택' : entries.length ? '모든 근무의 변경 신청이 승인 대기 중이에요' : '이달 등록된 근무 없음'}</option>
       {available?.map(s => <option key={s.id} value={s.id}>{Number(s.date.slice(5,7))}월 {Number(s.date.slice(-2))}일 · {s.start} ~ {s.end<=s.start?'익일 ':''}{s.end}</option>)}
     </select>}
     {selected && <ChangeForm key={selected.id} shift={selected} busy={busy} send={data=>void save('',data)}
       draft={drafts[selected.id]} edit={draft=>setDrafts(items=>({...items,[selected.id]:draft}))}/>}
-    {error && <p role="alert">{error} <button type="button" disabled={busy} onClick={()=>setRetry(n=>n+1)}>내역 다시 조회</button></p>}
+    {error && <p role="alert">{error} <button type="button" disabled={busy} onClick={()=>setRetry(n=>n+1)}>다시 불러오기</button></p>}
     {notice && <p role="status" className="change-notice">{notice}</p>}
     {!!rows.length && <details className="request-history" ref={history} open>
     <summary>전체 신청 내역 · {rows.length}건</summary>
@@ -218,13 +218,13 @@ export function EmployeeShifts({ month, presets, entries, refresh, closed, onPen
           {status==='ALL'?'전체':statuses[status]} {status==='ALL'?rows.length:rows.filter(c=>c.status===status).length}
         </button>)}
     </div>
-    {!filtered.length && <p role="status">이 상태의 신청이 없어요.</p>}
+    {!filtered.length && <p role="status">해당하는 신청 내역이 없어요.</p>}
     {filtered.map(c => <article key={c.id} id={'change-'+c.id} tabIndex={-1}>
       <div className="line"><b>{c.requestedStart.slice(0,10)}</b>{statuses[c.status]}</div>
       <div>{interval(c.baseStart,c.baseEnd)} → {interval(c.requestedStart,c.requestedEnd)}</div>
       <div className="change-pay">{c.status==='CANCELLED' || c.status==='REJECTED'
-        ? '급여 반영 없음'
-        : (c.status==='PENDING'?'승인 시 기본급 ':'승인 당시 기본급 차액 ')+(c.deltaPay>0?'+':'')+money(c.deltaPay)}</div>
+        ? '급여 변동 없음'
+        : (c.status==='PENDING'?'승인 시 기본급 차액 ':'승인 당시 기본급 차액 ')+(c.deltaPay>0?'+':'')+money(c.deltaPay)}</div>
       <p>신청 사유 · {c.reason}</p>{c.decisionNote && <p>반려 사유 · {c.decisionNote}</p>}
       {c.status === 'PENDING' && <>
         <PendingNotice end={c.requestedEnd}/>

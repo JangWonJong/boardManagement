@@ -33,9 +33,9 @@ export function AccountBar({ employee = false, developer = false }) {
   const { toast,ask } = useFeedback()
   const {items}=useOwnerDrafts()
   async function logout() {
-    if(Object.keys(items).length && !await ask({title:'임시 내용을 지우고 로그아웃할까요?',
+    if(Object.keys(items).length && !await ask({title:'작성 중인 초안을 지우고 로그아웃할까요?',
       detail:'이 탭에서 임시 보관 중인 초안이 모두 삭제돼요. 서버에 저장한 기록은 유지됩니다.',
-      action:'삭제 후 로그아웃',cancel:'돌아가기',danger:true}))return
+      action:'초안 삭제 후 로그아웃',cancel:'돌아가기',danger:true}))return
     try {
       if (isDemo) sessionStorage.removeItem(demoKey)
       else {
@@ -66,7 +66,7 @@ export function Access({ children }: { children: ReactNode }) {
       if(data.role!=='OWNER' && data.role!=='EMPLOYEE')clearOwnerDrafts()
       if (isDemo && data.role === 'EMPLOYEE') location.replace('/staff-demo/')
       else setCurrent(data)
-    }).catch(() => setError('저장 서버에 연결할 수 없습니다. 연결 후 새로고침해 주세요.'))
+    }).catch(() => setError('서버에 연결할 수 없어요. 인터넷 연결을 확인하고 ‘다시 연결’을 눌러 주세요.'))
     const restore = (event: PageTransitionEvent) => { if (event.persisted) location.reload() }
     window.addEventListener('pageshow', restore)
     return () => window.removeEventListener('pageshow', restore)
@@ -124,13 +124,13 @@ export function Access({ children }: { children: ReactNode }) {
     {isDemo ? <Dice5 size={38} color="var(--pine)" /> : <AppLogo/>}
     <ThemeButton/>
     <h1>보드게임 카페</h1>
-    <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '직원은 등록된 이름을 아이디로 사용하세요.'}</p>
+    <p>{isDemo ? '사장님과 직원 화면을 체험해 보세요.' : '직원은 사장님이 등록한 이름으로 로그인하세요.'}</p>
     <label>아이디<input disabled={!current} name="username" autoComplete="username" required /></label>
     <PasswordField label="비밀번호" name="password" disabled={!current}/>
     {error && <p role="alert">{error}</p>}
     {current ? <button disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
       : <button type="button" onClick={()=>location.reload()}>다시 연결</button>}
-    {!isDemo && <small className="account-help">직원 계정으로 로그인하기 어렵다면 사장님께 문의해 주세요.</small>}
+    {!isDemo && <small className="account-help">비밀번호를 잊은 직원은 사장님께 초기화를 요청하세요.</small>}
     {!isDemo && <HomeScreenGuide/>}
     {isDemo && <aside>공개 체험용입니다. 실제 매장 정보는 입력하지 마세요.<br />요청과 승인은 같은 탭에서만 이어집니다.</aside>}
   </form></main>
@@ -190,7 +190,7 @@ function PasswordSettings({ initial, owner=false, developer=false }: { initial: 
 
 const sections=[
   ['홈','employee-start',House],['내 근무','my-roster',CalendarDays],
-  ['내 급여','my-earnings',Coins],['내 요청','shift-request',MessageSquareText],
+  ['내 급여','my-earnings',Coins],['내 신청','shift-request',MessageSquareText],
 ] as const
 
 function EmployeeNav(){
@@ -264,12 +264,12 @@ function EmployeeHome({ initialPassword }: { initialPassword: boolean }) {
         <div>
           <span>{Number(month.slice(5))}월 {closedAt?'확정':'예상'} 급여</span>
           <h2>{money(row.pay)}</h2>
-          <small>기본급 {money(row.pay-holidayPay(row))} · 주휴 {money(holidayPay(row))}</small>
-          <br/><small>{!closedAt && needsReview(row)?'주휴 미검토분 제외':'기타 수당·공제 제외'}{!closedAt && ' · 현재 시급 '+money(row.person.wage)}</small>
+          <small>기본급 {money(row.pay-holidayPay(row))} · 주휴수당 {money(holidayPay(row))}</small>
+          <br/><small>{!closedAt && needsReview(row)?'검토한 주휴수당만 포함':'기타 수당·공제 제외'}{!closedAt && ' · 현재 시급 '+money(row.person.wage)}</small>
         </div>
         <dl>
           <div><dt>근무일 수</dt><dd>{new Set(row.entries.map(s => s.date)).size}일</dd></div>
-          <div><dt>총 근무시간</dt><dd>{duration(row.minutes)}</dd></div>
+          <div><dt>유급 근무시간</dt><dd>{duration(row.minutes)}</dd></div>
         </dl>
         {!!pending?.count && <button type="button" className="pending-link" onClick={pending.open}>
           승인 대기 {pending.count}건 <ChevronRight size={16}/></button>}

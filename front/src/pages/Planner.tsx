@@ -123,13 +123,13 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
     setPending(true)
     try{
       await api('/patterns/'+id,'PUT',{days:days.map(({weekday,start,end,breakMinutes})=>({weekday,start,end,breakMinutes}))})
-      close(days.length ? '정기 근무를 저장했습니다. 원하는 달로 이동해 ‘근무표 만들기’를 누르면 등록 전에 일정을 확인할 수 있습니다.' : '정기 근무 설정을 지웠습니다. 기존 일정은 유지됩니다.')
+      close(days.length ? '정기 근무를 저장했어요. 원하는 달에서 ‘월간 근무표 만들기’를 눌러 일정을 등록하세요.' : '정기 근무 설정을 지웠습니다. 기존 일정은 유지됩니다.')
     }catch(err){setError(err instanceof Error?err.message:'저장 실패');setPending(false)}
   }
   return <section className="panel planner">
     <div className="line"><h3>정기 근무 설정</h3><button className="secondary" disabled={pending&&dirty&&!error} onClick={async ()=>{if(await discard())close()}}>닫기</button></div>
     {pending && error && <button className="secondary" onClick={()=>{setError('');setRetry(n=>n+1)}}>정기 근무 다시 조회</button>}
-    <p className="muted">매주 반복할 요일과 시간을 저장합니다. 기존 달력은 바뀌지 않으며, 저장 후 ‘근무표 만들기’에서 일정을 추가할 수 있어요.</p>
+    <p className="muted">매주 일할 요일과 시간을 저장해요. 달력에 등록하려면 ‘월간 근무표 만들기’에서 정기 근무를 선택하세요.</p>
     <form className="operation-form" onSubmit={save}>
       <label>직원<select value={id} disabled={pending} onChange={async e=>{
         const nextId=Number(e.target.value)
@@ -140,9 +140,9 @@ export function PatternEditor({month,person,close}:{month:string;person:number;c
       {!pending && <div className="pattern-source">
         <strong role="status">{imported ? '근무표에서 불러왔어요. 요일과 시간을 확인한 뒤 저장하세요.' :
           dirty ? '아직 저장하지 않은 변경 사항이 있어요.' :
-          savedCount ? '저장된 정기 근무 · 주 '+savedCount+'일' : '저장된 정기 근무가 없습니다.'}</strong>
+          savedCount ? '저장된 정기 근무 · 주 '+savedCount+'일' : '저장된 정기 근무가 없어요. 요일과 시간을 직접 선택하거나 기존 근무표에서 불러오세요.'}</strong>
         <CalendarImport key={id} id={id} month={month} apply={async next=>{
-          if ((dirty || savedCount) && !await ask({title:'기존 근무표에서 불러올까요?',detail:'화면의 요일과 시간을 교체합니다. 저장하기 전까지 정기 설정과 달력은 변경되지 않습니다.',action:'불러오기'})) return
+          if ((dirty || savedCount) && !await ask({title:'근무표에서 요일과 시간을 불러올까요?',detail:'입력 중인 요일과 시간을 불러온 값으로 바꿔요. 저장된 정기 근무와 달력은 그대로예요.',action:'불러오기'})) return
           change(next);setImported(true)
         }}/>
       </div>}
@@ -200,7 +200,7 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
     else {
       const matching=saved.filter(p=>p.start===r.start && p.end===r.end)
       const label=matching.length===1 ? matching[0].name+' 시간대 · 휴게 다름'
-        : matching.length ? '여러 유형과 시간 동일' : '유형 미지정'
+        : matching.length ? '같은 시간대의 유형 여러 개' : '유형 미지정'
       types.set(key,{example:r,label,count:1})
     }
   }
@@ -257,7 +257,7 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
   }
   return <section className="panel planner">
     <div className="line"><h3>{Number(month.slice(5))}월 근무 수정·삭제</h3><button className="secondary" disabled={loading} onClick={async()=>{if(await discard())close()}}>닫기</button></div>
-    {selection.length!==chosen.length && <p role="alert">근무표가 바뀌어 일부 선택이 제외됐어요. 대상과 건수를 다시 확인하세요.</p>}
+    {selection.length!==chosen.length && <p role="alert">근무표가 바뀌어 일부 일정이 선택에서 빠졌어요. 직원과 건수를 다시 확인해 주세요.</p>}
     <div className="bulk-scope">
       <label>직원
         <select value={employee} disabled={loading} onChange={e=>void filterType('',+e.target.value)}>
@@ -298,7 +298,7 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
       <span className="bulk-kind">{types.get(signature(r))?.label}</span>
       <small>{interval(r)}</small>
     </label>)}</div>
-    <p className="muted">변경 신청 이력이 있는 근무는 삭제할 수 없습니다. 승인 대기·승인 완료된 근무는 시간 변경도 제한됩니다.</p>
+    <p className="muted">변경 신청 이력이 있는 근무는 삭제할 수 없어요. 승인 대기 중이거나 승인된 근무는 시간도 바꿀 수 없어요.</p>
     <details className="bulk-time" open={!!resume} key={'time:'+employee+':'+type}>
       <summary>선택한 일정의 근무 유형·시간 변경</summary>
     <form className="operation-form" onSubmit={e=>{e.preventDefault();void submit('UPDATE')}}>
@@ -316,7 +316,7 @@ export function BulkEdit({rows,month,person,close}:{rows:Shift[];month:string;pe
           <table><thead><tr><th>항목</th><th>변경 전</th><th>변경 후</th></tr></thead>
             <tbody>
               <tr><th>근무</th><td>{intervals.length===1?intervals[0]:intervals.length+'개 시간대'}</td><td>{interval(time)}</td></tr>
-              <tr><th>유급 시간</th><td>{duration(beforeMinutes)}</td><td>{duration(afterMinutes)}</td></tr>
+              <tr><th>유급 근무시간</th><td>{duration(beforeMinutes)}</td><td>{duration(afterMinutes)}</td></tr>
               <tr><th>기본급</th><td>{money(beforePay)}</td><td>{money(afterPay)}</td></tr>
             </tbody>
           </table>

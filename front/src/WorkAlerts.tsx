@@ -89,11 +89,11 @@ export function WorkAlerts({employee=false}:{employee?:boolean}){
     <div>
       <strong><Icon size={17}/>근무 변경 알림</strong>
       <p>{employee?'내 신청이 승인되거나 반려되면 알려드려요.':'직원이 근무시간 변경을 신청하면 알려드려요.'}</p>
-      <small role="status">{needsInstall?'홈 화면에 추가한 보드카페에서 알림을 켤 수 있어요.':
+      <small role="status">{needsInstall?'홈 화면에 보드카페를 추가한 뒤 새 아이콘으로 열어 알림을 켜세요.':
         !supported?'이 브라우저는 푸시 알림을 지원하지 않아요.':
         denied?'기기 설정에서 보드카페 알림을 허용한 뒤 새로고침하세요.':
-        config?.publicKey===null?'서버에서 알림을 준비하고 있어요.':
-        config?.enabled?'이 기기에서 받는 중 · 로그아웃하면 꺼져요.':'이 기기에서만 적용돼요.'}</small>
+        config?.publicKey===null?'서버에 알림 설정이 없어 지금은 알림을 켤 수 없어요.':
+        config?.enabled?'이 기기에서 알림을 받고 있어요. 로그아웃하면 알림이 꺼져요.':'이 기기에서만 적용돼요.'}</small>
       {error && <p role="alert">{error}</p>}
     </div>
     {error ? <button className="secondary" type="button" onClick={()=>retry(n=>n+1)}>다시 확인</button>

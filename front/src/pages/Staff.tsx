@@ -72,7 +72,7 @@ export function Staff() {
 
   async function edit(person: Employee) {
     if(show && person.id===draft.id){focusForm();return}
-    if(!await confirmDiscard('다른 직원 정보로 바꿀까요?','초안 버리고 수정'))return
+    if(!await confirmDiscard('다른 직원 정보로 바꿀까요?','초안 삭제 후 수정'))return
     setMessage('')
     setSchedule(undefined)
     const initial={ ...emptyStaff, id:person.id, name:person.name, hiredOn:person.hiredOn ?? '', wageFrom:storeToday(), gradeId: person.gradeId ?? 0, wage: String(person.wage) }
@@ -94,7 +94,7 @@ export function Staff() {
     if(loading)return
     if(draft.id && (!original || original.name!==baseline.name || original.wage!==Number(baseline.wage)
       || (original.gradeId??0)!==baseline.gradeId || (original.hiredOn??'')!==baseline.hiredOn)){
-      setMessage('직원 정보가 바뀌었어요. 현재 입력을 확인한 뒤 취소하고 다시 수정해 주세요.')
+      setMessage('다른 곳에서 직원 정보가 변경됐어요. 입력한 내용을 따로 복사한 뒤 취소하고 다시 열어 주세요.')
       return
     }
     const name = draft.name.trim()
@@ -140,12 +140,12 @@ export function Staff() {
     <>
       <div className="line management-heading"><h2>직원 관리</h2>
         <button className="operation-primary" disabled={loading} onClick={async()=>{
-          if(!await confirmDiscard('새 직원을 등록할까요?','초안 버리고 새로 작성')) return
+          if(!await confirmDiscard('새 직원을 등록할까요?','초안 삭제 후 새로 작성')) return
           resetForm();focusForm()
         }}><UserPlus size={16}/> 직원 등록</button>
       </div>
       {show && <div className="draft-tools"><DraftNotice saved={dirty}/>
-        <button className="secondary" disabled={loading} onClick={focusForm}>{dirty?'이어서 작성':'입력란으로'}</button>
+        <button className="secondary" disabled={loading} onClick={focusForm}>{dirty?'이어서 작성':'직원 정보 입력'}</button>
       </div>}
       {!show && message && <p role="status">{message}</p>}
       <section className="panel staff-list">
@@ -158,7 +158,7 @@ export function Staff() {
             <div><strong>{person.name}</strong>
               <span className="staff-badge" data-status={person.employment}>{statusLabel[person.employment ?? 'ACTIVE']}</span>
               {person.gradeId && <span className="grade-name">{grades.find(g => g.id === person.gradeId)?.name}</span>}
-              <small>시급 {money(person.wage)} · 전체 기간 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small>
+              <small>시급 {money(person.wage)} · 등록된 근무 {shifts.filter(shift => shift.staffId === person.id).length}건</small>
               <small className="check-note">{rateNotice(person,history,storeToday())}</small>
             </div><ChevronDown size={18} aria-hidden="true"/></summary>
           <div className="paper-tools">
@@ -179,7 +179,7 @@ export function Staff() {
       {!isDemo && <Link to="/settings">직급별 시급 설정 →</Link>}
       {show && <section className="panel">
         <h3>{draft.id ? '직원 정보 수정' : '직원 등록'}</h3>
-        {!draft.id && !isDemo && <p className="muted">이름이 로그인 아이디가 됩니다. 공통 초기 비밀번호는 첫 로그인 후 변경하도록 안내해 주세요.</p>}
+        {!draft.id && !isDemo && <p className="muted">직원은 등록한 이름으로 로그인해요. 초기 비밀번호는 직원에게 따로 알려 주세요.</p>}
         <form className="operation-form" onSubmit={save} inert={loading}>
           <label>직원 이름 · 로그인 아이디<input ref={nameInput} required maxLength={30} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
           {!isDemo && <label>입사일 (선택)<input type="date" value={draft.hiredOn} required={!!original?.hiredOn}
@@ -206,27 +206,27 @@ export function Staff() {
             <strong>현재 시급 {money(original.wage)}</strong>
             {original.wage===Number(draft.wage) && <label className="operation-checkbox">
               <input type="checkbox" checked={draft.scheduleRate} onChange={e=>setDraft({...draft,scheduleRate:e.target.checked})}/>
-              현재 금액으로 적용일 지정 또는 예약 정정
+              현재 시급을 적용할 날짜 지정하기
             </label>}
             {changeRate && <>
               <label>시급 적용 시작일<input type="date" required min={draft.hiredOn || undefined} value={draft.wageFrom}
                 onChange={e=>setDraft({...draft,wageFrom:e.target.value})}/></label>
               {draft.wageFrom && <small>{draft.wageFrom}부터 {nextRate ? nextRate.effectiveOn+' 전날까지' : '다음 시급 변경 전까지'} · 기존 근무 {affected.length}건 재계산</small>}
-              <small>출근일 기준으로 승인된 근무에도 반영됩니다. 같은 날짜로 다시 저장하면 이전 금액이 이력에 남습니다.</small>
+              <small>출근일이 적용 기간에 속하면 이미 승인한 근무도 다시 계산해요. 같은 적용일에 금액을 바꾸면 이전 시급도 이력에 남아요.</small>
             </>}
           </div>}
           {!draft.id && !isDemo && <div className="initial-shift">
             <label className="operation-checkbox"><input type="checkbox" checked={!!schedule} onChange={e => void toggleSchedule(e.target.checked)} />근무 일정도 함께 등록</label>
             {schedule && <details className="first-schedule" open ref={firstSchedule} onInvalidCapture={e=>{e.currentTarget.open=true}}>
-              <summary>첫 근무 일정 · {schedule.dates.length}일 · {schedule.start}–{schedule.end<=schedule.start?'익일 ':''}{schedule.end}</summary>
-              <small className="muted">선택한 날짜에만 등록됩니다. 매주 반복하려면 근무표 → 정기 근무 설정에서 기존 일정을 불러오세요.</small>
+              <summary>함께 등록할 근무 · {schedule.dates.length}일 · {schedule.start}–{schedule.end<=schedule.start?'익일 ':''}{schedule.end}</summary>
+              <small className="muted">선택한 날짜에만 등록해요. 매주 반복할 일정은 근무표의 ‘관리 · 엑셀’에서 정기 근무로 저장한 뒤 ‘월간 근무표 만들기’로 등록하세요.</small>
               <MonthDays initial={schedule.dates[0] ?? dateKey(new Date())} dates={schedule.dates} onChange={dates=>setSchedule({...schedule,dates})} protectSelection/>
               <ShiftPresets kind="time" value={schedule} apply={hours => setSchedule({...schedule, ...hours})}/>
               <div className="shift-fields clock-fields">
                 <Clocks times={schedule} update={part=>setSchedule({...schedule,...part})}/>
               </div>
               <Quantity name="break" value={schedule.breakMinutes} change={breakMinutes=>setSchedule({...schedule,breakMinutes})}/>
-              <small className="muted">퇴근이 출근보다 이르거나 같으면 다음 날로 계산합니다.</small>
+              <small className="muted">퇴근 시간이 출근 시간과 같거나 이르면 다음 날 퇴근으로 계산해요.</small>
             </details>}
           </div>}
           {schedule && <small className="check-note">{breakNotice(schedule)}</small>}

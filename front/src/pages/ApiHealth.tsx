@@ -22,7 +22,7 @@ export function ApiHealth({revision}:{revision:number}){
     </summary>
     {stats?<div>
       <p>{dateTime(stats.startedAt)} 시작 · API 요청 {stats.requests.toLocaleString('ko-KR')}건</p>
-      <p>이 서버를 시작한 뒤 발생한 500번대 오류 중 최근 20건이에요. 아래 새로고침으로 갱신할 수 있어요.</p>
+      <p>서버 시작 이후 발생한 오류(HTTP 5xx)를 최신순으로 최대 20건까지 표시해요.</p>
       {stats.recent.map((item,i)=><div className="activity-head" key={i}>
         <strong>{labels[item.area]} · {item.status}</strong><time dateTime={item.at}>{dateTime(item.at)}</time>
       </div>)}

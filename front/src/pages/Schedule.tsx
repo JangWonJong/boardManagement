@@ -50,7 +50,7 @@ export function Schedule() {
     s.start===original?.start && s.end===original?.end && s.breakMinutes===original?.breakMinutes)
   useDraftGuard('근무 작성',dirty||!!items.scheduleGroup,loading)
   async function discard(){
-    return !dirty || !!await ask({title:'작성 중인 근무를 지울까요?',detail:'다른 일정을 선택하면 지금 입력한 내용이 사라져요. 저장된 일정은 유지돼요.',
+    return !dirty || !!await ask({title:'작성 중인 근무를 취소할까요?',detail:'저장하지 않은 입력만 지워져요. 이미 등록한 근무는 그대로예요.',
       action:'초안 삭제',cancel:'계속 작성',danger:true})
   }
   useEffect(()=>{
@@ -105,7 +105,7 @@ export function Schedule() {
       const source=previous ? visible : (await api<Weekly[]>('/patterns')).filter(s=>!person || s.staffId===person)
       const next=generate(ym,source,shifts,previous)
       if(next.rows.length) setPreview(next)
-      else setMessage(next.note+' · '+(previous?'복사할 근무가 없습니다.':'추가할 근무가 없습니다. 정기 근무 설정을 확인해 주세요.'))
+      else setMessage(next.note+' · '+(previous?'복사할 근무가 없습니다.':'추가할 근무가 없어요. ‘관리 · 엑셀’에서 정기 근무 설정을 확인해 주세요.'))
     } catch { setMessage('정기 근무를 불러오지 못했습니다.') }
     finally { setFetching(false) }
   }
@@ -196,23 +196,23 @@ export function Schedule() {
         <div className="paper-tools" aria-label="근무표 작업">
           <div className="view-switch">{['월간','주간'].map((t,i)=><button key={t} aria-pressed={week===!!i} onClick={()=>setWeek(!!i)}>{t}</button>)}</div>
           {!isDemo && <>
-            <button className="operation-primary" disabled={busy} onClick={()=>startTask(()=>{setMenu('');setPreview({rows:[]});setMessage('')})}><CalendarPlus size={16}/>근무 추가</button>
-            <button className="secondary" disabled={busy} aria-expanded={menu==='make'} onClick={()=>setMenu(menu==='make'?'':'make')}>근무표 만들기</button>
-            <button className="secondary" aria-expanded={menu==='more'} onClick={()=>setMenu(menu==='more'?'':'more')}>더보기</button>
+            <button className="operation-primary" disabled={busy} onClick={()=>startTask(()=>{setMenu('');setPreview({rows:[]});setMessage('')})}><CalendarPlus size={16}/>여러 날짜 등록</button>
+            <button className="secondary" disabled={busy} aria-expanded={menu==='make'} onClick={()=>setMenu(menu==='make'?'':'make')}>월간 근무표 만들기</button>
+            <button className="secondary" aria-expanded={menu==='more'} onClick={()=>setMenu(menu==='more'?'':'more')}>관리 · 엑셀</button>
           </>}
         </div>
         {menu && <div className="paper-tools sub-tools" onClick={()=>setMenu('')}>
           {menu==='make'?<>
             <button disabled={busy} onClick={()=>startTask(()=>plan(false))}>{month+1}월 정기 근무 미리보기</button>
-            <button disabled={busy} onClick={()=>startTask(()=>plan(true))}>{priorMonth}월 일정 복사 → {month+1}월</button>
+            <button disabled={busy} onClick={()=>startTask(()=>plan(true))}>{priorMonth}월 근무를 {month+1}월로 복사</button>
           </>:<>
             <button disabled={busy} onClick={()=>startTask(()=>{setMessage('');setMode('pattern')})}>정기 근무 설정</button>
-            <button disabled={busy||!monthly.length} onClick={()=>startTask(()=>{setMessage('');setMode('bulk')})}>일괄 수정 · 유형별 삭제</button>
-            <button disabled={busy} onClick={()=>startTask(()=>{setPreview({rows:[],excel:true});setMessage('')})}>엑셀 업로드</button>
+            <button disabled={busy||!monthly.length} onClick={()=>startTask(()=>{setMessage('');setMode('bulk')})}>근무 일괄 수정·삭제</button>
+            <button disabled={busy} onClick={()=>startTask(()=>{setPreview({rows:[],excel:true});setMessage('')})}>엑셀로 근무 등록</button>
             <button disabled={busy||exporting||!monthly.length} onClick={exportMonth}>{month+1}월 엑셀 다운로드</button>
           </>}
         </div>}
-        <p className="month-recap">{week?"선택 주 · 출근일 기준":(month+1)+"월"} · {new Set(summaryRows.map(s=>s.staffId)).size}명 · {summaryRows.length}건 · {duration(summaryRows.reduce((n,s)=>n+paidMinutes(s),0))} · 예상 기본급 {money(summaryRows.reduce((n,s)=>n+shiftPay(s),0))}</p>
+        <p className="month-recap">{week?"선택한 주 · 출근일 기준":(month+1)+"월"} · {new Set(summaryRows.map(s=>s.staffId)).size}명 · {summaryRows.length}건 · {duration(summaryRows.reduce((n,s)=>n+paidMinutes(s),0))} · 예상 기본급 {money(summaryRows.reduce((n,s)=>n+shiftPay(s),0))}</p>
       </>}
       {(dirty||!!items.scheduleGroup) && <DraftNotice/>}
       {mode==='pattern' && <PatternEditor month={ym} person={person} close={closeMode}/>}
@@ -271,7 +271,7 @@ export function Schedule() {
               <button className="secondary back-calendar" onClick={()=>{
                 calendar.current?.querySelector<HTMLButtonElement>('.day[aria-pressed=true],.week-date[aria-pressed=true]')?.focus({preventScroll:true})
                 calendar.current?.scrollIntoView({block:'start'})
-              }}>{week?'주간표로':'달력으로'}</button>
+              }}>{week?'주간 보기':'달력 보기'}</button>
             </div>
             {dayShifts.length === 0 && <p className="empty">등록된 근무가 없습니다.</p>}
             {dayShifts.map(shift => (
@@ -282,7 +282,7 @@ export function Schedule() {
                   <button type="button" className="secondary" onClick={() => select(date,shift)}>수정</button>
                   {!isDemo && <button type="button" className="secondary" onClick={()=>startTask(()=>{
                     setMessage('')
-                    setPreview({rows:[],copy:shift,note:label(shift)+' · 복사할 날짜를 선택해 목록에 추가하세요.'})
+                    setPreview({rows:[],copy:shift,note:label(shift)+' · 복사할 날짜를 고르고 목록에 추가한 뒤 등록해 주세요.'})
                     window.scrollTo(0,0)
                   })}>다른 날로 복사</button>}
                   <button type="button" className="secondary destructive" onClick={() => remove(shift)}>삭제</button>
@@ -309,7 +309,7 @@ export function Schedule() {
                   <button className="operation-primary" disabled={loading||stale}>{draft.id ? '변경 내용 저장' : '근무 등록'}</button>
                   {(!!draft.id || dirty) && <button type="button" className="secondary" onClick={() => startTask(()=>setMessage(''))}>취소</button>}
                 </div>
-                <small className="muted">퇴근 시각이 출근 시각보다 빠르거나 같으면 다음 날로 계산합니다.</small>
+                <small className="muted">퇴근 시간이 출근 시간과 같거나 이르면 다음 날 퇴근으로 계산해요.</small>
               </form>
             )}
 

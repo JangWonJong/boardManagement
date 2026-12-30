@@ -55,16 +55,16 @@ export function Home(){
     </header>
     <div className="daily-overview">
     <section className="today-track">
-      <div className="line"><h3>오늘 근무 일정 <small>근무표 기준</small></h3><Link to={'/schedule?date='+today}>근무표 보기 <ChevronRight/></Link></div>
+      <div className="line"><h3>오늘의 근무표 <small>예정 시간</small></h3><Link to={'/schedule?date='+today}>근무표 보기 <ChevronRight/></Link></div>
       <DayTrack day={today} rows={shifts} now={now.toLocaleTimeString('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit'})}
         onPick={s=>navigate('/schedule?date='+s.date+'&staff='+s.staffId)}/>
     </section>
     <div className="daily-columns">
-      <section><h3>확인이 필요한 항목</h3>
+      <section><h3>확인할 항목</h3>
         {!isDemo && <ChangeReview/>}
         <Link className="task" to="/pay"><Coins/>주휴수당 검토<b data-empty={pending===0}>{pending===undefined?'—':pending+'명'}</b><ChevronRight/></Link>
         <details className="inbox">
-          <summary className="task"><Clock3/>이달 휴게시간 확인<b data-empty={!breaks.length}>{breaks.length}건</b><ChevronRight/></summary>
+          <summary className="task"><Clock3/>이번 달 휴게시간 확인<b data-empty={!breaks.length}>{breaks.length}건</b><ChevronRight/></summary>
           <div className="check-list">
             {!breaks.length && <p>확인할 근무가 없습니다.</p>}
             {breaks.map(s=><Link key={s.id} to={'/schedule?date='+s.date+'&staff='+s.staffId}>
@@ -73,19 +73,19 @@ export function Home(){
             </Link>)}
           </div>
         </details>
-        <Link className="task" to="/staff"><Users/>올해·내년 시급 확인<b data-empty={!warnings.length}>{warnings.length}명</b><ChevronRight/></Link>
-        {!isDemo && <Link className="task" to="/suggestions?status=OPEN"><MessageSquarePlus/>접수된 건의<b data-empty={!openPosts}>{openPosts===undefined?'—':openPosts+'건'}</b><ChevronRight/></Link>}
+        <Link className="task" to="/staff"><Users/>올해·내년 최저시급 확인<b data-empty={!warnings.length}>{warnings.length}명</b><ChevronRight/></Link>
+        {!isDemo && <Link className="task" to="/suggestions?status=OPEN"><MessageSquarePlus/>새로 접수된 건의<b data-empty={!openPosts}>{openPosts===undefined?'—':openPosts+'건'}</b><ChevronRight/></Link>}
       </section>
       <section>
         <div className="line"><h3>이번 달 예상 급여</h3><Link to="/pay">급여 보기 <ChevronRight/></Link></div>
         {payroll?<><div className="salary-graph">
           <div className="ring" data-filled={total>0} aria-hidden="true" style={{background:total?'conic-gradient(var(--holiday-color) '+allowance*100/total+'%, var(--base-color) 0)':'var(--line)'}}><Coins/></div>
           <div><strong>{money(total)}</strong><p>기본급 <b>{money(total-allowance)}</b></p><p>주휴수당 <b>{money(allowance)}</b></p></div>
-        </div><p className="muted">총 {duration(payroll.reduce((n,r)=>n+r.minutes,0))}{pending?' · 검토 전 주휴수당 제외':''}</p></>:payroll===null?<button className="secondary" onClick={()=>void refresh()}>급여 다시 불러오기</button>:<Loading compact label="급여 집계 중"/>}
+        </div><p className="muted">총 {duration(payroll.reduce((n,r)=>n+r.minutes,0))}{pending?' · 검토를 마친 주휴수당만 포함':''}</p></>:payroll===null?<button className="secondary" onClick={()=>void refresh()}>급여 다시 불러오기</button>:<Loading compact label="급여 집계 중"/>}
       </section>
     </div>
     </div>
-    <div className="paper-tools"><Link to="/schedule?add=1"><CalendarDays/>근무 추가</Link><Link to="/staff"><Users/>직원 관리</Link>{!isDemo && <Link to="/suggestions"><MessageSquarePlus/>건의 게시판</Link>}</div>
+    <div className="paper-tools"><Link to="/schedule?add=1"><CalendarDays/>근무 등록</Link><Link to="/staff"><Users/>직원 관리</Link>{!isDemo && <Link to="/suggestions"><MessageSquarePlus/>건의 게시판</Link>}</div>
     {isDemo && <HomeSalesTrend/>}
   </div>
 }

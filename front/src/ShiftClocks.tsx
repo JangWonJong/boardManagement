@@ -126,7 +126,7 @@ export function Clocks({times,update,actual=false,named=false,compact=false}:{
 }) {
   const [part,setPart]=useState<Part|null>(compact ? null : actual?'end':'start')
   const [wheel,setWheel]=useState(false)
-  const title=(key:Part)=>(actual?'변경 ':'')+(key==='start'?'출근':'퇴근')
+  const title=(key:Part)=>(actual?'변경 후 ':'')+(key==='start'?'출근':'퇴근')
   const current=part ? times[part] : ''
   const [h,m]=(current || '00:00').split(':').map(Number)
   function choose(value:string) {

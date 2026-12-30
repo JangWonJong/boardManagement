@@ -29,12 +29,12 @@ function Comparison({change:c}: {change: Change}) {
   const fields = [
     ['출근', clock(c.baseStart,c.baseStart), clock(c.baseStart,c.requestedStart)],
     ['퇴근', clock(c.baseStart,c.baseEnd), clock(c.baseStart,c.requestedEnd)],
-    ['실근무', duration(c.original), duration(c.proposed)],
+    ['유급 시간', duration(c.original), duration(c.proposed)],
     ['기본급', money(before), money(before+c.deltaPay)],
   ]
   return <>
     <div className="review-impact">
-      <div><span><Clock3/>실근무 변화</span><strong>{sign(c.deltaMinutes)}{duration(Math.abs(c.deltaMinutes))}</strong></div>
+      <div><span><Clock3/>유급 시간 차이</span><strong>{sign(c.deltaMinutes)}{duration(Math.abs(c.deltaMinutes))}</strong></div>
       <div><span><Coins/>기본급 차액</span><strong>{sign(c.deltaPay)}{money(Math.abs(c.deltaPay))}</strong></div>
     </div>
     <table aria-label="승인 전후 근무와 기본급 비교">
@@ -77,7 +77,7 @@ export function ChangeReview({month,onReviewed}:{month?:string;onReviewed?:()=>v
     let active = true
     api<Change[]>('/work-changes?status=PENDING')
       .then(items=>{if(active)setRows(month?items.filter(c=>c.baseStart.startsWith(month)):items)})
-      .catch(()=>{if(active) setError('요청을 불러오지 못했어요. 새로고침해 주세요.')})
+      .catch(()=>{if(active) setError('신청 내역을 불러오지 못했어요. 새로고침해 주세요.')})
       .finally(()=>{if(active) setLoading(false)})
     return ()=>{active=false}
   },[revision,month])
@@ -121,7 +121,7 @@ export function ChangeReview({month,onReviewed}:{month?:string;onReviewed?:()=>v
       setSelected(undefined)
       reload()
       dialog.current?.showModal()
-    }}>{month?'요청 검토':<><CalendarClock/>근무 변경 요청<b data-empty={!error && !loading && !rows.length}>{error?'확인 필요':loading?'조회 중':rows.length+'건'}</b><ChevronRight/>
+    }}>{month?'신청 검토':<><CalendarClock/>근무 변경 신청<b data-empty={!error && !loading && !rows.length}>{error?'확인 필요':loading?'조회 중':rows.length+'건'}</b><ChevronRight/>
       {!loading && !error && rows[0] && <span className="request-preview">
         <span>{employee(rows[0])} · {rows[0].baseStart.slice(5,10).replace('-','/')} {kind(rows[0])}</span>
         <span>{intervalForPreview(rows[0])}</span>
@@ -136,21 +136,21 @@ export function ChangeReview({month,onReviewed}:{month?:string;onReviewed?:()=>v
         <h2 id="review-title">근무 변경 검토</h2>
         {!loading && !error && rows.length>1 && <label className="review-picker">
           <span aria-hidden="true">{index+1} / {rows.length}</span><ChevronDown size={15}/>
-          <select aria-label="검토할 근무 변경 요청" disabled={busy} value={current.id}
+          <select aria-label="검토할 근무 변경 신청" disabled={busy} value={current.id}
             onChange={e=>{setSelected(Number(e.target.value));setNotice('')}}>
             {rows.map((c,i)=><option key={c.id} value={c.id}>{i+1}. {employee(c)} · {c.baseStart.slice(5,10).replace('-','/')} {c.baseStart.slice(11,16)} · {kind(c)}</option>)}
           </select>
         </label>}
-        <button type="button" disabled={busy||loading} aria-label="요청 새로고침" onClick={reload}><RefreshCw size={17}/></button>
+        <button type="button" disabled={busy||loading} aria-label="신청 목록 새로고침" onClick={reload}><RefreshCw size={17}/></button>
         <button className="review-close" disabled={busy} aria-label="검토창 닫기" onClick={()=>dialog.current?.close()}><X size={20}/></button>
       </header>
-      {loading ? <p className="review-state" role="status">요청을 불러오는 중이에요.</p> :
+      {loading ? <p className="review-state" role="status">신청 내역을 불러오는 중이에요.</p> :
         error ? <div className="review-state" role="alert">{error}<button className="secondary" onClick={reload}>새로고침</button></div> :
-        !current ? <p className="review-state">승인 대기 중인 요청이 없어요.</p> :
+        !current ? <p className="review-state">승인을 기다리는 신청이 없어요.</p> :
         <>
           <div className="review-body" key={current.id} data-short={current.deltaMinutes<0}>
             {notice && <p role="status">{notice}</p>}
-            <div className="review-person"><strong>{employee(current)}</strong><span>{kind(current)} 요청</span>
+            <div className="review-person"><strong>{employee(current)}</strong><span>{kind(current)} 신청</span>
               <time dateTime={current.baseStart.slice(0,10)}>{workDate(current)}</time></div>
             <Comparison change={current}/>
           </div>
@@ -158,7 +158,7 @@ export function ChangeReview({month,onReviewed}:{month?:string;onReviewed?:()=>v
             {waiting && <span id="review-wait" role="status"><Clock3 size={15}/>{approvalTime(current.requestedEnd)}부터 승인 가능</span>}
             <button disabled={busy} className="secondary" onClick={()=>void decide(current,false)}>반려하기</button>
             <button disabled={busy || waiting} aria-describedby={waiting?'review-wait':undefined} className="operation-primary" onClick={()=>void decide(current,true)}>
-              <Check size={18}/>{busy?'처리 중…':'승인하고 반영'}</button>
+              <Check size={18}/>{busy?'처리 중…':'근무 변경 승인'}</button>
           </footer>
         </>}
     </dialog>

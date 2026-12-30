@@ -8,7 +8,7 @@ import { api } from '../operations'
 import './suggestions.css'
 import {ApiHealth} from './ApiHealth'
 
-const categories = { IMPROVEMENT: '사용 개선', BUG: '오류 제보', IDEA: '새 기능' }
+const categories = { IMPROVEMENT: '사용성 개선', BUG: '오류 제보', IDEA: '기능 제안' }
 const statuses = { OPEN: '접수', REVIEWING: '검토 중', DONE: '완료' }
 type Status = keyof typeof statuses
 type Category = keyof typeof categories
@@ -135,8 +135,8 @@ export function Suggestions({ employee = false, developer = false }: { employee?
       <div className="dev-delivery">
         <Mail size={19}/>
         <strong>{!mail ? loading ? '메일 설정 확인 중' : '메일 상태 확인 불가' :
-          mail.configured ? '새 건의 메일 알림 켜짐' : '메일 발송 설정 필요'}</strong>
-        {mail?.configured && <span>발송 접수 {mail.sent} · 대기 {mail.pending} · 실패 {mail.failed}</span>}
+          mail.configured ? '새 건의가 접수되면 메일로 알려드려요' : '메일 발송 설정 필요'}</strong>
+        {mail?.configured && <span>메일 발송 접수 {mail.sent}건 · 대기 {mail.pending}건 · 실패 {mail.failed}건</span>}
       </div>
       <div className="dev-search">
         <label><Search size={18}/><input aria-label="건의 검색" placeholder="제목이나 내용 검색" type="search" value={query}
@@ -147,9 +147,9 @@ export function Suggestions({ employee = false, developer = false }: { employee?
         </select>
       </div>
     </> : <div className="suggest-intro">
-      <p>{employee ? '내가 올린 건의와 처리 상태를 확인하세요. 사장님과 개발자가 함께 확인해요.' : '직원과 사장님이 올린 건의를 모아 보고 처리 상태를 바꿀 수 있어요.'}</p>
+      <p>{employee ? '내가 올린 건의만 보여요. 사장님과 개발자도 내용을 확인할 수 있어요.' : '매장의 모든 건의를 확인하고 처리 상태를 변경할 수 있어요.'}</p>
       <button type="button" className="suggest-primary" aria-expanded={writing} onClick={() => setWriting(!writing)}>
-        {!writing && <Plus size={17}/>}{writing ? '작성 접기' : dirty?'이어서 작성':'건의 쓰기'}
+        {!writing && <Plus size={17}/>}{writing ? '작성창 접기' : dirty?'이어서 작성':'건의 쓰기'}
       </button>
     </div>}
     {writing && <form className="suggest-form panel" onSubmit={submit} inert={saving}>
@@ -181,7 +181,7 @@ export function Suggestions({ employee = false, developer = false }: { employee?
     <div className="suggest-list panel">
       {loading ? <Loading label="건의 불러오는 중"/> : error ? <p role="alert">{error}</p> :
         !shown.length ? <div className="suggest-empty"><MessageSquarePlus size={28}/>
-          <strong>{query || kind !== 'ALL' ? '검색한 조건에 맞는 건의가 없어요.' : filter === 'ALL' ? '아직 등록된 건의가 없어요.' : '이 상태의 건의가 없어요.'}</strong>
+          <strong>{query || kind !== 'ALL' ? '검색한 조건에 맞는 건의가 없어요.' : filter === 'ALL' ? '아직 등록된 건의가 없어요.' : '선택한 상태에 해당하는 건의가 없어요.'}</strong>
           {!developer && filter === 'ALL' && <span>불편한 점이나 필요한 기능을 남겨 주세요.</span>}
         </div> : shown.map(post => <div key={post.id} id={'suggestion-' + post.id} className="suggest-row">
           <button className="suggest-summary" aria-expanded={expanded === post.id}
